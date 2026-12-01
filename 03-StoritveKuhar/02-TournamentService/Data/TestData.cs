@@ -3,12 +3,15 @@ using TournamentService.Models;
 
 namespace TournamentService.Data;
 
-/// <summary>Testni podatki za razvoj in predstavitev; vklopi jih nastavitev SeedTestData.</summary>
+/// <summary>
+/// Testni podatki za razvoj in predstavitev; vklopi jih nastavitev SeedTestData.
+/// Imena turnirjev, iger in ID-ji ekip se ujemajo z dogovorjeno tabelo ekipe (02-StoritveBrunec/README.md).
+/// </summary>
 public static class TestData
 {
     /// <summary>
-    /// V prazno bazo vstavi tri turnirje v različnih stanjih. FERI CS2 Cup ima že prijavljeni
-    /// ekipi T1 in T2 (ID-ja iz WireMock nadomestka), zato ga je mogoče takoj začeti.
+    /// V prazno bazo vstavi tri turnirje v različnih stanjih. FERI CS2 Winter Cup ima že prijavljeni
+    /// ekipi 1 (Natus Vincere) in 2 (FaZe Clan), zato ga je mogoče takoj začeti.
     /// </summary>
     public static void Seed(DbContext db)
     {
@@ -19,23 +22,23 @@ public static class TestData
         db.Set<Tournament>().AddRange(
             new Tournament
             {
-                Name = "FERI CS2 Cup", Game = "CS2",
+                Name = "FERI CS2 Winter Cup", Game = "CS2",
                 MinTeams = 2, MaxTeams = 8, RegistrationDeadline = deadline,
                 Status = TournamentStatus.REGISTRATION,
                 Registrations =
                 [
-                    new Registration { TeamId = "T1", TeamName = "Ljubljana Lions" },
-                    new Registration { TeamId = "T2", TeamName = "Maribor Mavericks" }
+                    new Registration { TeamId = "1", TeamName = "Natus Vincere" },
+                    new Registration { TeamId = "2", TeamName = "FaZe Clan" }
                 ]
             },
             new Tournament
             {
-                Name = "Rocket League Winter LAN", Game = "RocketLeague",
+                Name = "Rocket League LAN Party", Game = "Rocket League",
                 MinTeams = 4, MaxTeams = 16, RegistrationDeadline = deadline.AddDays(7)
             },
             new Tournament
             {
-                Name = "LoL študentska liga", Game = "LoL",
+                Name = "Maribor LoL League", Game = "League of Legends",
                 MinTeams = 4, MaxTeams = 8, RegistrationDeadline = deadline,
                 Status = TournamentStatus.CANCELLED
             });

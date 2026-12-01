@@ -3,8 +3,11 @@ using System.Text.Json;
 
 namespace TournamentService.Clients;
 
-/// <summary>Del odgovora Team Service, ki ga potrebujemo; ostala polja se prezrejo.</summary>
-public record TeamRoster(string TeamId, string Name, string Game);
+/// <summary>
+/// Del odgovora Team Service, ki ga potrebujemo; ostala polja (tudi teamId, ki je lahko število ali niz)
+/// se prezrejo, zato sprememba tipa ID-ja pri Team Service naše storitve ne pokvari.
+/// </summary>
+public record TeamRoster(string Name, string Game);
 
 /// <summary>Klient za Team Service (Patrik Bevc), pogodba: GET /v1/teams/{teamId}/roster.</summary>
 public class TeamClient(HttpClient http)

@@ -88,13 +88,13 @@ Nastavitve za ta način so v `appsettings.Development.json` (baza na `localhost:
 
 ## Testiranje
 
-Testni podatki se naložijo sami (`SeedTestData`): turnir **FERI CS2 Cup** je v stanju `REGISTRATION`, ekipi `T1` in `T2` sta že prijavljeni. Mock pozna ekipe `T1`–`T3` (CS2) in `T4` (LoL); vse ostale zanj ne obstajajo.
+Testni podatki se naložijo sami (`SeedTestData`) in uporabljajo dogovorjene ID-je ekipe (tabela v `02-StoritveBrunec/README.md`): turnir **FERI CS2 Winter Cup** je v stanju `REGISTRATION`, ekipi `1` (Natus Vincere) in `2` (FaZe Clan) sta že prijavljeni. Team mock pozna ekipe `1`–`3` (CS2) in `9` (League of Legends); vse ostale zanj ne obstajajo.
 
 Najhitreje testiraš v Scalarju ali z `TournamentService.http` (nastavi `@host = http://localhost:8081`). Priporočen vrstni red:
 
-1. `GET /v1/tournaments?status=REGISTRATION` – poišči id turnirja FERI CS2 Cup.
-2. `POST .../registrations` z `{ "teamId": "T3" }` → `201`. Še enkrat → `409`, `T4` → `422` (druga igra), `T99` → `422` (ne obstaja).
-3. `POST .../start` → `200` in bracket: T2 ima bye, T3 igra proti T1 (seedi po ratingu iz mocka: T2, T3, T1).
+1. `GET /v1/tournaments?status=REGISTRATION` – poišči id turnirja FERI CS2 Winter Cup.
+2. `POST .../registrations` z `{ "teamId": "3" }` → `201`. Še enkrat → `409`, `9` → `422` (druga igra), `99` → `422` (ne obstaja).
+3. `POST .../start` → `200` in bracket: ekipa 3 (Vitality) ima bye, 1 (NAVI) igra proti 2 (FaZe) – seedi po ratingu 1388, 1339, 1281.
 4. `GET .../bracket` in `GET .../registrations` – tekme in seedi so shranjeni, turnir je `IN_PROGRESS`.
 5. Življenjski cikel na novem turnirju: `POST /v1/tournaments` → `PUT .../status` `REGISTRATION` → `PUT .../status` `CANCELLED` → `DELETE` → `204`. Prepovedani koraki (npr. urejanje po odprtju prijav) vrnejo `409`.
 
