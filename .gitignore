@@ -1,0 +1,33 @@
+# --- Splošno (velja za cel repozitorij) ---
+# Tehnološko specifična pravila so v .gitignore posamezne storitve.
+
+# Okoljske spremenljivke in skrivnosti
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / urejevalniki
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+*.swp
+*~
+
+# Dnevniki in začasne datoteke
+*.log
+logs/
+tmp/
+*.tmp
+
+# Word začasne datoteke
+~$*
