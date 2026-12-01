@@ -1,0 +1,12 @@
+services:
+  team-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: team-service:local
+    container_name: team-service
+    env_file:
+      - .env.local
+    ports:
+      - "8081:8080"
+    restart: unless-stopped
