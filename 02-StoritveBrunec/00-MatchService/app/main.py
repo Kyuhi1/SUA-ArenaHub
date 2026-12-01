@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
+from .events import publish_match_completed
 from .logic import (
     complete_match,
     get_match,
@@ -139,6 +140,8 @@ def report_result(match_id: int, body: ResultReport, db: Session = Depends(get_d
     else:
         open_dispute(db, match, body.team_id, "Reported results do not match")
     db.commit()
+    if match.status == MatchStatus.COMPLETED.value:
+        publish_match_completed(match)
     return match
 
 
@@ -184,6 +187,8 @@ def resolve_dispute(match_id: int, dispute_id: int, body: DisputeResolve, db: Se
         dispute.resolution = body.resolution or f"Final score set to {body.score_a}:{body.score_b}"
     dispute.status = DisputeStatus.RESOLVED.value
     db.commit()
+    if match.status == MatchStatus.COMPLETED.value:
+        publish_match_completed(match)
     return match
 
 
@@ -198,6 +203,8 @@ def forfeit_match(match_id: int, body: ForfeitRequest, db: Session = Depends(get
     else:
         complete_match(match, 1, 0)
     db.commit()
+    if match.status == MatchStatus.COMPLETED.value:
+        publish_match_completed(match)
     return match
 
 
