@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .db import Base, engine, get_db
 from .logic import active_season, apply_decay, default_rating, find_rating, process_match_completed
 from .models import EntityType, Rating, RatingHistory, Season, SeasonStatus, utcnow
+from .seed import seed
 from .schemas import (
     DecayResult,
     ErrorOut,
@@ -23,6 +24,7 @@ from .schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    seed()
     yield
 
 
