@@ -20,6 +20,7 @@ from .schemas import (
     DisputeOut,
     DisputeResolve,
     ErrorOut,
+    ForfeitRequest,
     MatchCreate,
     MatchOut,
     ResultReport,
@@ -182,6 +183,20 @@ def resolve_dispute(match_id: int, dispute_id: int, body: DisputeResolve, db: Se
         complete_match(match, body.score_a, body.score_b)
         dispute.resolution = body.resolution or f"Final score set to {body.score_a}:{body.score_b}"
     dispute.status = DisputeStatus.RESOLVED.value
+    db.commit()
+    return match
+
+
+
+@router.post("/matches/{match_id}/forfeit", response_model=MatchOut, tags=["results"], responses=CONFLICT)
+def forfeit_match(match_id: int, body: ForfeitRequest, db: Session = Depends(get_db)):
+    match = get_match(db, match_id)
+    require_status(match, MatchStatus.SCHEDULED, MatchStatus.READY, MatchStatus.IN_PROGRESS)
+    require_team(match, body.team_id)
+    if body.team_id == match.team_a_id:
+        complete_match(match, 0, 1)
+    else:
+        complete_match(match, 1, 0)
     db.commit()
     return match
 

@@ -92,3 +92,7 @@ class DisputeResolve(BaseModel):
     rematch: bool = False
     score_a: int | None = Field(None, ge=0)
     score_b: int | None = Field(None, ge=0)
+
+
+class ForfeitRequest(BaseModel):
+    team_id: int
