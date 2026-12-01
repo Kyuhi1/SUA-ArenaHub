@@ -9,7 +9,7 @@ namespace TournamentService.Controllers;
 [ApiController]
 [Route("v1/tournaments")]
 [Produces("application/json")]
-public class TournamentsController(TournamentDb db) : ControllerBase
+public class TournamentsController(TournamentDb db) : ApiControllerBase
 {
     // dovoljeni ročni prehodi; IN_PROGRESS nastavi start, FINISHED dogodki
     private static readonly Dictionary<TournamentStatus, TournamentStatus[]> AllowedTransitions = new()
@@ -108,10 +108,4 @@ public class TournamentsController(TournamentDb db) : ControllerBase
         await db.SaveChangesAsync();
         return NoContent();
     }
-
-    private ObjectResult TournamentNotFound(Guid id) =>
-        Problem(statusCode: StatusCodes.Status404NotFound, title: "Turnir ne obstaja", detail: $"Turnir {id} ne obstaja.");
-
-    private ObjectResult StateConflict(string detail) =>
-        Problem(statusCode: StatusCodes.Status409Conflict, title: "Neveljavno stanje turnirja", detail: detail);
 }

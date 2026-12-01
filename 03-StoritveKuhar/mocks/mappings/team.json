@@ -1,0 +1,48 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "GET", "url": "/v1/teams/T1/roster" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "teamId": "T1", "name": "Ljubljana Lions", "game": "CS2",
+          "members": [ { "playerId": "P1", "role": "CAPTAIN" }, { "playerId": "P2", "role": "PLAYER" } ]
+        }
+      }
+    },
+    {
+      "request": { "method": "GET", "url": "/v1/teams/T2/roster" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "teamId": "T2", "name": "Maribor Mavericks", "game": "CS2",
+          "members": [ { "playerId": "P3", "role": "CAPTAIN" }, { "playerId": "P4", "role": "PLAYER" } ]
+        }
+      }
+    },
+    {
+      "request": { "method": "GET", "url": "/v1/teams/T3/roster" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "teamId": "T3", "name": "Celje Cobras", "game": "CS2",
+          "members": [ { "playerId": "P5", "role": "CAPTAIN" }, { "playerId": "P6", "role": "PLAYER" } ]
+        }
+      }
+    },
+    {
+      "request": { "method": "GET", "url": "/v1/teams/T4/roster" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "teamId": "T4", "name": "Koper Krakens", "game": "LoL",
+          "members": [ { "playerId": "P7", "role": "CAPTAIN" } ]
+        }
+      }
+    }
+  ]
+}

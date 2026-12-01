@@ -1,13 +1,20 @@
 using Scalar.AspNetCore;
 using Microsoft.EntityFrameworkCore;
 using TournamentService.Data;
+using TournamentService.Clients;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();   // vse napake v obliki RFC 9457
 builder.Services.AddOpenApi();          // pogodba: /openapi/v1.json
+builder.Services.AddHttpClient<TeamClient>(c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration["Services:Team"]!);
+    c.Timeout = TimeSpan.FromSeconds(2); // dogovor: vsak sinhroni klic ima časovno omejitev
+});
 builder.Services.AddHealthChecks().AddDbContextCheck<TournamentDb>();
+
 
 var seedTestData = builder.Configuration.GetValue<bool>("SeedTestData");
 

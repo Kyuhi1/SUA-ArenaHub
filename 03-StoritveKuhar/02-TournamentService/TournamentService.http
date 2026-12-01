@@ -60,3 +60,29 @@ Content-Type: application/json
 
 ### izbriši → 204 (DRAFT/CANCELLED), 409 (REGISTRATION)
 DELETE {{host}}/v1/tournaments/{{id}}
+
+### --- PRIJAVE (@id = id turnirja "FERI CS2 Cup") ---
+
+### seznam prijav → T1, T2
+GET {{host}}/v1/tournaments/{{id}}/registrations
+
+### prijavi T3 → 201 (drugič → 409)
+POST {{host}}/v1/tournaments/{{id}}/registrations
+Content-Type: application/json
+
+{ "teamId": "T3" }
+
+### napačna igra → 422
+POST {{host}}/v1/tournaments/{{id}}/registrations
+Content-Type: application/json
+
+{ "teamId": "T4" }
+
+### neobstoječa ekipa → 422
+POST {{host}}/v1/tournaments/{{id}}/registrations
+Content-Type: application/json
+
+{ "teamId": "T99" }
+
+### odjavi T3 → 204 (drugič → 404)
+DELETE {{host}}/v1/tournaments/{{id}}/registrations/T3

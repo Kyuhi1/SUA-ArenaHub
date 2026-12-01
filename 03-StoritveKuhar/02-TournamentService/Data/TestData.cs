@@ -29,7 +29,19 @@ public static class TestData
                 Name = "LoL študentska liga", Game = "LoL",
                 MinTeams = 4, MaxTeams = 8, RegistrationDeadline = deadline,
                 Status = TournamentStatus.CANCELLED
-            });
+            },
+            new Tournament
+            {
+                Name = "FERI CS2 Cup", Game = "CS2",
+                MinTeams = 2, MaxTeams = 8, RegistrationDeadline = deadline,
+                Status = TournamentStatus.REGISTRATION,
+                Registrations =
+                [
+                    new Registration { TeamId = "T1", TeamName = "Ljubljana Lions" },
+                    new Registration { TeamId = "T2", TeamName = "Maribor Mavericks" }
+                ]
+            }
+        );
 
         db.SaveChanges();
     }

@@ -1,0 +1,16 @@
+# Nadomestki storitev drugih članov za lokalni razvoj (dokler jih ni).
+# Zagon: docker compose -f docker-compose.yml -f docker-compose.mock.yml up --build -d
+services:
+  external-mock:
+    image: wiremock/wiremock:3.13.2
+    volumes:
+      - ./mocks/mappings:/home/wiremock/mappings:ro
+    ports:
+      - "8090:8080"
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+  tournament-service:
+    environment:
+      Services__Team: http://external-mock:8080/
