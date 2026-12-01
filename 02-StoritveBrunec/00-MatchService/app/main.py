@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
 from .events import publish_match_completed
+from .seed import seed
 from .logic import (
     complete_match,
     get_match,
@@ -33,6 +34,7 @@ from .schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    seed()
     yield
 
 
