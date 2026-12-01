@@ -16,3 +16,6 @@ target/
 build/
 .gradle/
 out/
+
+
+**/application-local.properties
