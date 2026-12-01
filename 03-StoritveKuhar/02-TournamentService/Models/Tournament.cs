@@ -8,7 +8,7 @@ public class Tournament
     public int MinTeams { get; set; }
     public int MaxTeams { get; set; }
     public DateTimeOffset RegistrationDeadline { get; set; }
-    public TournamentStatus Status { get; set; } = TournamentStatus.Draft;
+    public TournamentStatus Status { get; set; } = TournamentStatus.DRAFT;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public List<Registration> Registrations { get; set; } = [];

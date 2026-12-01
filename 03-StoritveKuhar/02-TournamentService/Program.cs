@@ -7,9 +7,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();   // vse napake v obliki RFC 9457
 builder.Services.AddOpenApi();          // pogodba: /openapi/v1.json
-builder.Services.AddDbContext<TournamentDb>(o =>
-    o.UseNpgsql(builder.Configuration.GetConnectionString("TournamentDb")));
 builder.Services.AddHealthChecks().AddDbContextCheck<TournamentDb>();
+
+var seedTestData = builder.Configuration.GetValue<bool>("SeedTestData");
+
+builder.Services.AddDbContext<TournamentDb>(o => o
+    .UseNpgsql(builder.Configuration.GetConnectionString("TournamentDb"))
+    .UseSeeding((db, _) => { if (seedTestData) TestData.Seed(db); }));
 
 var app = builder.Build();
 
