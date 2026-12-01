@@ -64,3 +64,12 @@ class DisputeOut(BaseModel):
 
 class ErrorOut(BaseModel):
     detail: str
+
+
+class ScheduleProposal(BaseModel):
+    team_id: int
+    proposed_at: datetime
+
+
+class ScheduleConfirm(BaseModel):
+    team_id: int
