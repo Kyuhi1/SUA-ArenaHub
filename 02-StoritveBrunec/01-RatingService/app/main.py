@@ -5,9 +5,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
-from .logic import default_rating, find_rating, process_match_completed
-from .models import EntityType, Rating, RatingHistory
-from .schemas import ErrorOut, EventAck, LeaderboardEntry, MatchCompletedEvent, RatingHistoryOut, RatingOut
+from .logic import active_season, default_rating, find_rating, process_match_completed
+from .models import EntityType, Rating, RatingHistory, Season, SeasonStatus, utcnow
+from .schemas import (
+    ErrorOut,
+    EventAck,
+    LeaderboardEntry,
+    MatchCompletedEvent,
+    RatingHistoryOut,
+    RatingOut,
+    SeasonCreate,
+    SeasonOut,
+)
 
 
 @asynccontextmanager
@@ -111,6 +120,45 @@ def leaderboard(
         LeaderboardEntry(rank=rank, **RatingOut.model_validate(rating).model_dump())
         for rank, rating in enumerate(db.scalars(query).all(), start=1)
     ]
+
+
+
+@router.post("/seasons", response_model=SeasonOut, status_code=201, tags=["seasons"], responses={409: {"model": ErrorOut}})
+def create_season(body: SeasonCreate, db: Session = Depends(get_db)):
+    if active_season(db, body.game) is not None:
+        raise HTTPException(status_code=409, detail="This game already has an active season")
+    season = Season(name=body.name, game=body.game, status=SeasonStatus.ACTIVE.value, started_at=utcnow())
+    db.add(season)
+    db.commit()
+    return season
+
+
+@router.get("/seasons", response_model=list[SeasonOut], tags=["seasons"])
+def list_seasons(game: str | None = None, status: SeasonStatus | None = None, db: Session = Depends(get_db)):
+    query = select(Season).order_by(Season.id)
+    if game is not None:
+        query = query.where(Season.game == game)
+    if status is not None:
+        query = query.where(Season.status == status.value)
+    return db.scalars(query).all()
+
+
+@router.post(
+    "/seasons/{season_id}/close",
+    response_model=SeasonOut,
+    tags=["seasons"],
+    responses={404: {"model": ErrorOut}, 409: {"model": ErrorOut}},
+)
+def close_season(season_id: int, db: Session = Depends(get_db)):
+    season = db.get(Season, season_id)
+    if season is None:
+        raise HTTPException(status_code=404, detail="Season not found")
+    if season.status == SeasonStatus.CLOSED.value:
+        raise HTTPException(status_code=409, detail="Season is already closed")
+    season.status = SeasonStatus.CLOSED.value
+    season.ended_at = utcnow()
+    db.commit()
+    return season
 
 
 app.include_router(router)
