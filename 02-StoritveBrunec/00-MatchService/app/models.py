@@ -53,6 +53,18 @@ class Match(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
+    @property
+    def report_a(self):
+        if self.report_a_score_a is None:
+            return None
+        return {"score_a": self.report_a_score_a, "score_b": self.report_a_score_b}
+
+    @property
+    def report_b(self):
+        if self.report_b_score_a is None:
+            return None
+        return {"score_a": self.report_b_score_a, "score_b": self.report_b_score_b}
+
 
 class Dispute(Base):
     __tablename__ = "disputes"
