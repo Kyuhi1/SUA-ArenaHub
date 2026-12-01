@@ -76,3 +76,7 @@ class MatchCompletedEvent(BaseModel):
 class EventAck(BaseModel):
     match_id: int
     status: str = Field(examples=["processed", "ignored"])
+
+
+class LeaderboardEntry(RatingOut):
+    rank: int

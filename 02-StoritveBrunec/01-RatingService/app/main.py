@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
 from .logic import default_rating, find_rating, process_match_completed
-from .models import EntityType, RatingHistory
-from .schemas import ErrorOut, EventAck, MatchCompletedEvent, RatingHistoryOut, RatingOut
+from .models import EntityType, Rating, RatingHistory
+from .schemas import ErrorOut, EventAck, LeaderboardEntry, MatchCompletedEvent, RatingHistoryOut, RatingOut
 
 
 @asynccontextmanager
@@ -86,6 +86,31 @@ def rating_history(
     if game is not None:
         query = query.where(RatingHistory.game == game)
     return db.scalars(query.order_by(RatingHistory.created_at, RatingHistory.id)).all()
+
+
+
+@router.get("/leaderboards", response_model=list[LeaderboardEntry], tags=["leaderboards"])
+def leaderboard(
+    game: str,
+    entity_type: EntityType = EntityType.TEAM,
+    season_id: int | None = None,
+    limit: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    query = (
+        select(Rating)
+        .where(
+            Rating.game == game,
+            Rating.entity_type == entity_type.value,
+            Rating.season_id.is_(None) if season_id is None else Rating.season_id == season_id,
+        )
+        .order_by(Rating.rating.desc(), Rating.wins.desc(), Rating.entity_id)
+        .limit(limit)
+    )
+    return [
+        LeaderboardEntry(rank=rank, **RatingOut.model_validate(rating).model_dump())
+        for rank, rating in enumerate(db.scalars(query).all(), start=1)
+    ]
 
 
 app.include_router(router)
