@@ -32,49 +32,64 @@ Vse ukaze poganjaj iz **korena repozitorija** (mapa, v kateri je ta README).
    git clone https://github.com/Kyuhi1/SUA-ArenaHub.git
    cd SUA-ArenaHub
    ```
-2. Zgradi in zaženi vse storitve (prvič traja nekaj minut):
+2. Pripravi `.env` za Player & Auth in Team Service (glej [Okoljske spremenljivke](#okoljske-spremenljivke-env)).
+3. Zgradi in zaženi vse storitve (prvič traja nekaj minut):
    ```bash
    docker compose up --build -d
    ```
-3. Počakaj, da so vse storitve zdrave – v stolpcu STATUS mora pisati `(healthy)`:
+4. Počakaj, da so vse storitve zdrave – v stolpcu STATUS mora pisati `(healthy)`:
    ```bash
    docker compose ps
    ```
-4. Odpri dokumentacijo API-jev (tabela spodaj) in preizkusi operacije. Testni podatki se naložijo samodejno.
-5. Ustavitev: `docker compose down`. Ponastavitev baz na testne podatke: `docker compose down -v`.
+5. Odpri dokumentacijo API-jev (tabela spodaj) in preizkusi operacije. Testni podatki se naložijo samodejno (Player & Auth in Team uporabljata podatke iz Supabase).
+6. Ustavitev: `docker compose down`. Ponastavitev baz na testne podatke: `docker compose down -v`.
 
 ### Okoljske spremenljivke (`.env`)
 
-Okoljske spremenljivke niso potrebne – vse imajo privzete vrednosti v compose datotekah. `.env.example` posameznega člana je samo predloga, ki pove, katere spremenljivke lahko spremeniš; Docker jo ignorira, upošteva samo datoteko `.env` (ta je v `.gitignore`).
+`.env.example` je predloga, ki pove, katere spremenljivke obstajajo; Docker jo ignorira in upošteva samo datoteko `.env` (ta je v `.gitignore`).
+
+- **Player & Auth in Team Service (Supabase) – obvezno.** Pred prvim zagonom v mapah `01-StoritveBevc/00-PlayerAuthService` in `01-StoritveBevc/01-TeamService` kopiraj `.env.example` v `.env` in vpiši povezavo do Supabase (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`). Brez tega `docker compose up` javi, da `.env` ne obstaja.
+- **Ostale storitve – neobvezno.** Imajo privzete vrednosti v compose datotekah; `.env` v mapi člana (npr. `03-StoritveKuhar/.env`) jih prepiše.
 
 ### Storitve in naslovi
 
-| Storitev | Dokumentacija API | Health | Baza (host) |
+| Storitev | Dokumentacija API (Swagger / Scalar) | OpenAPI | Baza |
 |---|---|---|---|
-| Tournament Service | http://localhost:8081/scalar | http://localhost:8081/health | `localhost:5433` |
-| Match Service | http://localhost:8002/docs | http://localhost:8002/health | `localhost:5434` |
-| Rating Service | http://localhost:8003/docs | http://localhost:8003/health | `localhost:5435` |
+| Tournament Service | http://localhost:8081/scalar | `/openapi/v1.json` | Docker, `localhost:5433` |
+| Match Service | http://localhost:8002/docs | `/openapi.json` | Docker, `localhost:5434` |
+| Rating Service | http://localhost:8003/docs | `/openapi.json` | Docker, `localhost:5435` |
+| Player & Auth Service | http://localhost:8082/swagger-ui/index.html | `/v3/api-docs` | Supabase |
+| Team Service | http://localhost:8083/swagger-ui/index.html | `/v3/api-docs` | Supabase |
 
-Znotraj Dockerja se storitve kličejo po imenih (`tournament-service:8080`, `match-service:8000`, `rating-service:8000`).
+Znotraj Dockerja se storitve kličejo po imenih (`tournament-service:8080`, `match-service:8000`, `rating-service:8000`, `player-auth-service:8080`, `team-service:8080`).
+
+### Skupna pravila podatkov
+
+- **ID-ji** vseh entitet, ki potujejo med storitvami (turnir, ekipa, igralec, tekma), so **UUID**.
+- **Imena iger** so v skupnem zapisu z velikimi črkami (`CS2`, `LEAGUE OF LEGENDS`, `ROCKET LEAGUE`); vsaka storitev vhod pretvori v ta zapis, zato `cs2` ali `League of Legends` deluje enako.
+- **Vsaka storitev hrani samo svoje podatke.** Druge entitete pozna le po ID-ju (npr. Tournament hrani ID ekipe, ime ekipe pa je samo v Team Service).
+
+**Skupni testni ID-ji** (seedi vseh storitev jih uporabljajo enako): ekipa *N* = `a0000000-0000-4000-8000-0000000000NN`, igralec *N* = `b0000000-…-0000000000NN`, turnir *N* = `c0000000-…-0000000000NN`, tekma *N* = `d0000000-…-0000000000NN` (npr. ekipa 7 = `a0000000-0000-4000-8000-000000000007`). Seznam ekip in tekem je v [02-StoritveBrunec/README.md](02-StoritveBrunec/README.md).
 
 ## Testiranje storitev
 
-Zaženi celoten sistem iz korena s sveže naloženimi testnimi podatki (`docker compose down -v && docker compose up --build -d`). Zahteve pošiljaj v dokumentaciji API-ja (*Try it out* / *Test Request*) ali s `curl`. ID-ji ekip, igralcev in tekem so v tabeli v [02-StoritveBrunec/README.md](02-StoritveBrunec/README.md).
+Zaženi celoten sistem iz korena s sveže naloženimi testnimi podatki (`docker compose down -v && docker compose up --build -d`). Zahteve pošiljaj v dokumentaciji API-ja (*Try it out* / *Test Request*) ali s `curl`. V tabelah je `T7` okrajšava za ID ekipe 7 (`a0000000-0000-4000-8000-000000000007`), `D3` za tekmo 3 in `C1` za turnir 1.
 
-Napake so pri Tournament v obliki ProblemDetails (`title`, `detail`, `status`), pri Match in Rating pa `{"detail": "..."}`.
+Napake so pri Tournament v obliki ProblemDetails (`title`, `detail`, `status`), pri Match in Rating `{"detail": "..."}`, pri Player & Auth in Team pa v privzeti obliki Spring Boot (`status`, `error`, `path`).
 
 ### Tournament Service – `http://localhost:8081`
 
 | # | Zahteva | Pričakovano |
 |---|---|---|
 | 1 | `GET /v1/tournaments` | `200`, trije testni turnirji |
-| 2 | `GET /v1/tournaments?status=REGISTRATION` | `200`, samo FERI CS2 Winter Cup (id si zapomni) |
-| 3 | `POST /v1/tournaments/{id}/start` | `200`, bracket NAVI (1) – FaZe (2); seed določi rating iz Rating Service |
-| 4 | `POST /v1/tournaments/{id}/start` še enkrat | `409` – turnir ni več v stanju REGISTRATION |
-| 5 | `POST /v1/tournaments` `{"name":"Test","game":"CS2","minTeams":2,"maxTeams":4,"registrationDeadline":"2027-01-15T18:00:00Z"}` | `201`, stanje `DRAFT` |
+| 2 | `GET /v1/tournaments?game=league of legends` | `200`, Maribor LoL League (igra `LEAGUE OF LEGENDS`) |
+| 3 | `POST /v1/tournaments/C1/start` | `200`, bracket T1 – T2; seed določi rating iz Rating Service |
+| 4 | `POST /v1/tournaments/C1/start` še enkrat | `409` – turnir ni več v stanju REGISTRATION |
+| 5 | `POST /v1/tournaments` `{"name":"Test","game":"cs2","minTeams":2,"maxTeams":4,"registrationDeadline":"2027-01-15T18:00:00Z"}` | `201`, stanje `DRAFT`, igra `CS2` |
 | 6 | `PUT /v1/tournaments/{novi id}/status` `{"status":"REGISTRATION"}` | `200`, stanje `REGISTRATION` |
-| 7 | `PUT /v1/tournaments/{novi id}/status` `{"status":"CANCELLED"}`, nato `DELETE /v1/tournaments/{novi id}` | `200`, nato `204` |
-| 8 | `POST /v1/tournaments` z imenom `"X"` | `400` z napako po poljih |
+| 7 | `POST /v1/tournaments/{novi id}/registrations` `{"teamId":"<id ekipe CS2 iz GET /v1/teams v Team Service>"}` | `201`; ekipa druge igre → `422`; neobstoječ UUID → `422`; ID, ki ni UUID → `400` |
+| 8 | `PUT /v1/tournaments/{novi id}/status` `{"status":"CANCELLED"}`, nato `DELETE /v1/tournaments/{novi id}` | `200`, nato `204` |
+| 9 | `POST /v1/tournaments` z imenom `"X"` | `400` z napako po poljih |
 
 Celoten scenarij (urejanje, odjave, izpadi): [03-StoritveKuhar/02-TournamentService/README.md](03-StoritveKuhar/02-TournamentService/README.md).
 
@@ -84,29 +99,38 @@ Glavni tok tekme – vsak korak vrne `200` (ustvarjanje `201`) in polje `status`
 
 | # | Zahteva | Pričakovan `status` |
 |---|---|---|
-| 1 | `POST /v1/matches` `{"tournament_id":1,"round":3,"game":"CS2","team_a_id":7,"team_a_name":"Astralis","team_b_id":8,"team_b_name":"Heroic"}` | `201`, `SCHEDULED`, `id` = 14 |
-| 2 | `POST /v1/matches/14/schedule/propose` `{"team_id":7,"proposed_at":"2026-12-05T18:00:00Z"}` | `SCHEDULED` (predlog shranjen) |
-| 3 | `POST /v1/matches/14/schedule/confirm` `{"team_id":8}` | `READY` |
-| 4 | `POST /v1/matches/14/start` | `IN_PROGRESS` |
-| 5 | `POST /v1/matches/14/results` `{"team_id":7,"score_a":16,"score_b":9}` | `AWAITING_CONFIRMATION` |
-| 6 | `POST /v1/matches/14/results` `{"team_id":8,"score_a":16,"score_b":9}` | `COMPLETED`, `winner_team_id` 7 – objavi `MatchCompleted` |
+| 1 | `POST /v1/matches` `{"tournament_id":"C1","round":3,"game":"cs2","team_a_id":"T7","team_b_id":"T8"}` | `201`, `SCHEDULED`, igra `CS2`, nov `id` (UUID) |
+| 2 | `POST /v1/matches/{id}/schedule/propose` `{"team_id":"T7","proposed_at":"2026-12-05T18:00:00Z"}` | `SCHEDULED` (predlog shranjen) |
+| 3 | `POST /v1/matches/{id}/schedule/confirm` `{"team_id":"T8"}` | `READY` |
+| 4 | `POST /v1/matches/{id}/start` | `IN_PROGRESS` |
+| 5 | `POST /v1/matches/{id}/results` `{"team_id":"T7","score_a":16,"score_b":9}` | `AWAITING_CONFIRMATION` |
+| 6 | `POST /v1/matches/{id}/results` `{"team_id":"T8","score_a":16,"score_b":9}` | `COMPLETED`, `winner_team_id` T7 – objavi `MatchCompleted` |
 
-Spor: `POST /v1/matches/3/disputes/1/resolve` `{"score_a":1,"score_b":2,"resolution":"VOD"}` → `COMPLETED`. Neujemanje rezultatov na tekmi 5 (ekipa 1 pošlje `2:0`, ekipa 3 `0:2`) → `DISPUTED`; `POST /v1/matches/5/disputes/2/resolve` `{"rematch":true}` → `SCHEDULED`.
+Spor: `POST /v1/matches/D3/disputes/1/resolve` `{"score_a":1,"score_b":2,"resolution":"VOD"}` → `COMPLETED`. Neujemanje rezultatov na tekmi D5 (T1 pošlje `2:0`, T3 `0:2`) → `DISPUTED`; `POST /v1/matches/D5/disputes/2/resolve` `{"rematch":true}` → `SCHEDULED`.
 
-Napake: ekipa proti sami sebi → `400`; `POST /v1/matches/8/start` (tekma še ni READY) → `409`; `GET /v1/matches/999` → `404`; rezultat na zaključeni tekmi → `409`.
+Napake: ekipa proti sami sebi → `400`; `POST /v1/matches/D8/start` (tekma še ni READY) → `409`; neobstoječ UUID → `404`; ID, ki ni UUID → `422`; rezultat na zaključeni tekmi → `409`.
 
 ### Rating Service – `http://localhost:8003`
 
 | # | Zahteva | Pričakovano |
 |---|---|---|
-| 1 | `GET /v1/ratings/teams/7?game=CS2` (po tekmi 14 zgoraj) | rating Astralis se je zvišal (1150 → 1159), `games_played` +1 |
-| 2 | `GET /v1/ratings/TEAM/7/history?game=CS2` | vnos z `match_id` 14 (`old_rating` → `new_rating`) |
-| 3 | `GET /v1/ratings?game=CS2&teamIds=1,2,3` | `200`, trije ratingi (ta klic uporablja Tournament za seeding) |
-| 4 | `GET /v1/leaderboards?game=CS2&limit=3` | `200`, lestvica, Team Vitality na 1. mestu |
+| 1 | `GET /v1/ratings/teams/T7?game=CS2` (po tekmi zgoraj) | rating ekipe T7 se je zvišal (1150 → 1159), `games_played` +1 |
+| 2 | `GET /v1/ratings/TEAM/T7/history?game=CS2` | vnos z `match_id` tekme zgoraj (`old_rating` → `new_rating`) |
+| 3 | `GET /v1/ratings?game=CS2&teamIds=T1,T2,T3` | `200`, trije ratingi (ta klic uporablja Tournament za seeding) |
+| 4 | `GET /v1/leaderboards?game=League of Legends&limit=3` | `200`, lestvica LEAGUE OF LEGENDS, T9 na 1. mestu |
 | 5 | `POST /v1/seasons` `{"name":"Season 2","game":"CS2"}` | `409` – CS2 že ima aktivno sezono |
 | 6 | `POST /v1/seasons/2/close`, nato znova | `200` `CLOSED`, nato `409` |
 | 7 | `POST /v1/ratings/decay?days=30&amount=25` | `200`, `affected` > 0 (neaktivne ekipe in igralci) |
-| 8 | `GET /v1/ratings?game=CS2&teamIds=abc` | `400` |
+| 8 | `GET /v1/ratings?game=CS2&teamIds=1,2` | `400` – ID-ji morajo biti UUID |
+
+### Team Service – `http://localhost:8083`
+
+| # | Zahteva | Pričakovano |
+|---|---|---|
+| 1 | `GET /v1/teams` | `200`, ekipe iz Supabase (`id`, `name`, `game`, statistika) |
+| 2 | `GET /v1/teams/{id}` | `200`, ekipa s sestavo (`members`) |
+| 3 | `GET /v1/teams/{neobstoječ UUID}` | `404` |
+| 4 | `GET /v1/teams/3` | `400` – ID mora biti UUID |
 
 ### Neodvisnost storitev (izpadi)
 
@@ -114,7 +138,8 @@ Vsaka storitev potrebuje samo svojo bazo; storitve drugih članov so opcijske. P
 
 | Preizkus | Ukaz | Pričakovano |
 |---|---|---|
-| Storitev sama | `docker compose down && docker compose up -d tournament-service` (enako `match-service`, `rating-service`) | zažene se samo storitev in njena baza, stanje `(healthy)` |
+| Storitev sama | `docker compose down && docker compose up -d tournament-service` (enako za ostale) | zažene se samo storitev in njena baza, stanje `(healthy)` |
+| Team ne deluje → Tournament | `docker compose stop team-service`, nato prijava ekipe | `503` »Team Service ni dosegljiv«, ostale operacije delujejo |
 | Rating ne deluje → Tournament | `docker compose stop rating-service`, nato start turnirja | `200`, naključni seeding, v `docker compose logs tournament-service` opozorilo |
 | Rating ne deluje → Match | `docker compose stop rating-service`, nato zaključi tekmo | tekma je `COMPLETED`, v `docker compose logs match-service` »MatchCompleted … not delivered« |
 | Match ne deluje | `docker compose stop match-service` | Tournament in Rating delujeta normalno |

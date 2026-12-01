@@ -35,7 +35,7 @@ public record TournamentRequest : IValidatableObject
     public void ApplyTo(Tournament tournament)
     {
         tournament.Name = Name.Trim();
-        tournament.Game = Game.Trim();
+        tournament.Game = Games.Normalize(Game); // skupni zapis iger (npr. "CS2", "LEAGUE OF LEGENDS")
         tournament.MinTeams = MinTeams;
         tournament.MaxTeams = MaxTeams;
         tournament.RegistrationDeadline = RegistrationDeadline.ToUniversalTime();

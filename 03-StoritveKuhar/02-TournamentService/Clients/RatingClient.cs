@@ -8,17 +8,17 @@ namespace TournamentService.Clients;
 /// Rating je double, da pogodba podpira tako Elo kot Glicko-2.
 /// </summary>
 public record TeamRating(
-    [property: JsonPropertyName("entity_id")] long EntityId,
+    [property: JsonPropertyName("entity_id")] Guid EntityId,
     [property: JsonPropertyName("rating")] double Rating);
 
-/// <summary>Klient za Rating Service (Tilen Brunec), pogodba: GET /v1/ratings?game=&amp;teamIds=1,2,3.</summary>
+/// <summary>Klient za Rating Service (Tilen Brunec), pogodba: GET /v1/ratings?game=&amp;teamIds={uuid},{uuid}.</summary>
 public class RatingClient(HttpClient http)
 {
     /// <summary>
     /// Vrne slovar teamId → rating za podane ekipe (Rating Service za neznane ekipe vrne 1000).
     /// Ob izpadu storitve ali zavrnjeni zahtevi vrže <see cref="ServiceUnavailableException"/>.
     /// </summary>
-    public async Task<Dictionary<string, double>> GetRatings(string game, IEnumerable<string> teamIds, CancellationToken ct)
+    public async Task<Dictionary<Guid, double>> GetRatings(string game, IEnumerable<Guid> teamIds, CancellationToken ct)
     {
         try
         {
@@ -26,8 +26,8 @@ public class RatingClient(HttpClient http)
             var ratings = await http.GetFromJsonAsync<List<TeamRating>>(url, ct) ?? [];
 
             // zanka namesto ToDictionary: podvojen ID v tujem odgovoru ne sme povzročiti 500
-            var result = new Dictionary<string, double>();
-            foreach (var r in ratings) result[r.EntityId.ToString()] = r.Rating;
+            var result = new Dictionary<Guid, double>();
+            foreach (var r in ratings) result[r.EntityId] = r.Rating;
             return result;
         }
         // če je zahtevo prekinil naš odjemalec, to ni izpad Rating Service

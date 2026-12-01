@@ -1,7 +1,8 @@
 import enum
+import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -12,6 +13,11 @@ PROVISIONAL_GAMES = 10
 
 def utcnow():
     return datetime.now(timezone.utc)
+
+
+def normalize_game(game: str) -> str:
+    """Skupni zapis imena igre v vseh storitvah: velike črke, en presledek (npr. "LEAGUE OF LEGENDS")."""
+    return " ".join(game.split()).upper()
 
 
 class EntityType(str, enum.Enum):
@@ -40,8 +46,7 @@ class Rating(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     entity_type: Mapped[str] = mapped_column(String(16), index=True)
-    entity_id: Mapped[int] = mapped_column(Integer, index=True)
-    entity_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    entity_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     game: Mapped[str] = mapped_column(String(64), index=True)
     season_id: Mapped[int | None] = mapped_column(ForeignKey("seasons.id"), nullable=True, index=True)
     rating: Mapped[int] = mapped_column(Integer, default=INITIAL_RATING)
@@ -60,10 +65,10 @@ class RatingHistory(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     entity_type: Mapped[str] = mapped_column(String(16), index=True)
-    entity_id: Mapped[int] = mapped_column(Integer, index=True)
+    entity_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     game: Mapped[str] = mapped_column(String(64))
     season_id: Mapped[int | None] = mapped_column(ForeignKey("seasons.id"), nullable=True)
     old_rating: Mapped[int] = mapped_column(Integer)
     new_rating: Mapped[int] = mapped_column(Integer)
-    match_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    match_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

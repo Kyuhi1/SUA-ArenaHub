@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import or_, select
@@ -11,6 +12,7 @@ from .models import (
     RatingHistory,
     Season,
     SeasonStatus,
+    normalize_game,
     utcnow,
 )
 from .schemas import MatchCompletedEvent
@@ -24,7 +26,7 @@ def expected_score(rating: float, opponent: float) -> float:
     return 1 / (1 + 10 ** ((opponent - rating) / 400))
 
 
-def find_rating(db: Session, entity_type: EntityType, entity_id: int, game: str, season_id: int | None) -> Rating | None:
+def find_rating(db: Session, entity_type: EntityType, entity_id: uuid.UUID, game: str, season_id: int | None) -> Rating | None:
     query = select(Rating).where(
         Rating.entity_type == entity_type.value,
         Rating.entity_id == entity_id,
@@ -34,11 +36,10 @@ def find_rating(db: Session, entity_type: EntityType, entity_id: int, game: str,
     return db.scalar(query)
 
 
-def default_rating(entity_type: EntityType, entity_id: int, game: str, season_id: int | None, name: str | None = None) -> Rating:
+def default_rating(entity_type: EntityType, entity_id: uuid.UUID, game: str, season_id: int | None) -> Rating:
     return Rating(
         entity_type=entity_type.value,
         entity_id=entity_id,
-        entity_name=name,
         game=game,
         season_id=season_id,
         rating=INITIAL_RATING,
@@ -48,13 +49,11 @@ def default_rating(entity_type: EntityType, entity_id: int, game: str, season_id
     )
 
 
-def get_or_create_rating(db: Session, entity_type: EntityType, entity_id: int, game: str, season_id: int | None, name: str | None = None) -> Rating:
+def get_or_create_rating(db: Session, entity_type: EntityType, entity_id: uuid.UUID, game: str, season_id: int | None) -> Rating:
     rating = find_rating(db, entity_type, entity_id, game, season_id)
     if rating is None:
-        rating = default_rating(entity_type, entity_id, game, season_id, name)
+        rating = default_rating(entity_type, entity_id, game, season_id)
         db.add(rating)
-    elif name:
-        rating.entity_name = name
     return rating
 
 
@@ -62,7 +61,7 @@ def active_season(db: Session, game: str) -> Season | None:
     return db.scalar(select(Season).where(Season.game == game, Season.status == SeasonStatus.ACTIVE.value))
 
 
-def apply_result(db: Session, rating: Rating, opponent: float, score: float, match_id: int, played_at: datetime):
+def apply_result(db: Session, rating: Rating, opponent: float, score: float, match_id: uuid.UUID, played_at: datetime):
     old = rating.rating
     new = round(old + k_factor(rating) * (score - expected_score(old, opponent)))
     rating.rating = new
@@ -84,7 +83,7 @@ def apply_result(db: Session, rating: Rating, opponent: float, score: float, mat
     ))
 
 
-def is_processed(db: Session, match_id: int) -> bool:
+def is_processed(db: Session, match_id: uuid.UUID) -> bool:
     return db.scalar(select(RatingHistory.id).where(RatingHistory.match_id == match_id).limit(1)) is not None
 
 
@@ -99,8 +98,8 @@ def process_match_completed(db: Session, event: MatchCompletedEvent) -> bool:
         score_a = 0.5
     season = active_season(db, event.game)
     for season_id in [None] + ([season.id] if season else []):
-        team_a = get_or_create_rating(db, EntityType.TEAM, event.team_a_id, event.game, season_id, event.team_a_name)
-        team_b = get_or_create_rating(db, EntityType.TEAM, event.team_b_id, event.game, season_id, event.team_b_name)
+        team_a = get_or_create_rating(db, EntityType.TEAM, event.team_a_id, event.game, season_id)
+        team_b = get_or_create_rating(db, EntityType.TEAM, event.team_b_id, event.game, season_id)
         rating_a, rating_b = team_a.rating, team_b.rating
         apply_result(db, team_a, rating_b, score_a, event.match_id, event.completed_at)
         apply_result(db, team_b, rating_a, 1 - score_a, event.match_id, event.completed_at)
@@ -129,7 +128,7 @@ def apply_decay(db: Session, days: int, amount: int, game: str | None) -> list[R
         )
     )
     if game is not None:
-        query = query.where(Rating.game == game)
+        query = query.where(Rating.game == normalize_game(game))
     ratings = db.scalars(query).all()
     for rating in ratings:
         old = rating.rating

@@ -41,112 +41,30 @@ docker compose up --build
 | `MATCH_DB_USER`, `MATCH_DB_PASSWORD` | compose | `match` | uporabnik baze `match-db` |
 | `RATING_DB_USER`, `RATING_DB_PASSWORD` | compose | `rating` | uporabnik baze `rating-db` |
 
-## Integracija v root `docker-compose.yml`
+## Integracija v celoten sistem
 
-Root datoteke ne spreminjam (da ni konfliktov pri mergu). Kdor ureja root `docker-compose.yml`, naj doda spodnji blok pod `services:` oz. `volumes:`. Poti so relativne na root repozitorija.
-
-```yaml
-services:
-  match-db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: match
-      POSTGRES_USER: ${MATCH_DB_USER:-match}
-      POSTGRES_PASSWORD: ${MATCH_DB_PASSWORD:-match}
-    volumes:
-      - match-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    ports:
-      - "5434:5432"
-
-  match-service:
-    build: ./02-StoritveBrunec/00-MatchService
-    environment:
-      DB_HOST: match-db
-      DB_NAME: match
-      DB_USER: ${MATCH_DB_USER:-match}
-      DB_PASSWORD: ${MATCH_DB_PASSWORD:-match}
-      SEED_DATA: ${SEED_DATA:-true}
-      MATCH_COMPLETED_SUBSCRIBERS: ${MATCH_COMPLETED_SUBSCRIBERS:-http://rating-service:8000/v1/events/match-completed}
-    ports:
-      - "8002:8000"
-    depends_on:
-      match-db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-
-  rating-db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: rating
-      POSTGRES_USER: ${RATING_DB_USER:-rating}
-      POSTGRES_PASSWORD: ${RATING_DB_PASSWORD:-rating}
-    volumes:
-      - rating-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    ports:
-      - "5435:5432"
-
-  rating-service:
-    build: ./02-StoritveBrunec/01-RatingService
-    environment:
-      DB_HOST: rating-db
-      DB_NAME: rating
-      DB_USER: ${RATING_DB_USER:-rating}
-      DB_PASSWORD: ${RATING_DB_PASSWORD:-rating}
-      SEED_DATA: ${SEED_DATA:-true}
-    ports:
-      - "8003:8000"
-    depends_on:
-      rating-db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-
-volumes:
-  match-data:
-  rating-data:
-```
-
-V root `.env.example` dodati:
-
-```env
-MATCH_DB_USER=match
-MATCH_DB_PASSWORD=match
-RATING_DB_USER=rating
-RATING_DB_PASSWORD=rating
-SEED_DATA=true
-MATCH_COMPLETED_SUBSCRIBERS=http://rating-service:8000/v1/events/match-completed
-```
-
-Ko Tournament in Team Service dobita endpoint za dogodek, se njune URL-je doda v `MATCH_COMPLETED_SUBSCRIBERS` (glej spodaj). Tournament Service naj ima `Services__Rating=http://rating-service:8000`.
+Korenski `docker-compose.yml` to datoteko vključi z `include:`, zato se storitvi zaženeta skupaj z ostalimi z `docker compose up --build -d` iz korena repozitorija. Tournament Service kliče Rating Service na `http://rating-service:8000`.
 
 ## Dogovorjeni testni ID-ji
 
-Enake ID-je naj uporabljajo seedi vseh storitev (Player, Team, Tournament), da se podatki ujemajo.
+Vsi ID-ji, ki potujejo med storitvami, so **UUID**. Seedi vseh storitev uporabljajo enake berljive UUID-je, številka *N* iz spodnjih tabel je zadnji del ID-ja:
+
+| Vrsta | ID za številko *N* | Primer (N = 7) |
+|---|---|---|
+| ekipa | `a0000000-0000-4000-8000-0000000000NN` | `a0000000-0000-4000-8000-000000000007` |
+| igralec | `b0000000-0000-4000-8000-0000000000NN` | `b0000000-0000-4000-8000-000000000031` (N = 31) |
+| turnir | `c0000000-0000-4000-8000-0000000000NN` | `c0000000-0000-4000-8000-000000000001` |
+| tekma | `d0000000-0000-4000-8000-0000000000NN` | `d0000000-0000-4000-8000-000000000003` |
+
+Imena v tabelah so samo za lažje branje dokumentacije – Match in Rating hranita le ID-je (imena ekip in igralcev so v Team oz. Player & Auth Service). Imena iger so v skupnem zapisu z velikimi črkami (`CS2`, `LEAGUE OF LEGENDS`, `ROCKET LEAGUE`); storitvi vhod pretvorita, zato deluje tudi `cs2`.
 
 ### Turnirji
 
 | tournament_id | Ime | Igra |
 |---|---|---|
 | 1 | FERI CS2 Winter Cup | CS2 |
-| 2 | Maribor LoL League | League of Legends |
-| 3 | Rocket League LAN Party | Rocket League |
+| 2 | Maribor LoL League | LEAGUE OF LEGENDS |
+| 3 | Rocket League LAN Party | ROCKET LEAGUE |
 
 ### Ekipe in igralci
 
@@ -162,20 +80,20 @@ Vsaka ekipa ima rezerviranih 5 ID-jev igralcev: ekipa `t` → igralci `(t-1)*5+1
 | 6 | Team Spirit | CS2 | 26 chopper, 27 donk, 28 sh1ro, 29 magixx, 30 zont1x |
 | 7 | Astralis | CS2 | 31 device, 32 Staehr, 33 stavn, 34 jabbi, 35 br0 |
 | 8 | Heroic | CS2 | 36 TeSeS, 37 sjuush, 38 nicoodoz, 39 kyxsan, 40 NertZ |
-| 9 | T1 | League of Legends | 41 Faker, 42 Zeus, 43 Oner, 44 Gumayusi, 45 Keria |
-| 10 | Gen.G | League of Legends | 46 Kiin, 47 Canyon, 48 Chovy, 49 Peyz, 50 Lehends |
-| 11 | Fnatic | League of Legends | 51 Oscarinin, 52 Razork, 53 Humanoid, 54 Noah, 55 Jun |
-| 12 | G2 Esports LoL | League of Legends | 56 BrokenBlade, 57 Yike, 58 Caps, 59 Hans Sama, 60 Mikyx |
-| 13 | Team Liquid | League of Legends | 61 Impact, 62 UmTi, 63 APA, 64 Yeon, 65 CoreJJ |
-| 14 | Cloud9 | League of Legends | 66 Fudge, 67 Blaber, 68 Jojopyun, 69 Berserker, 70 Vulcan |
-| 15 | Team BDS | Rocket League | 71 M0nkey M00n, 72 ExoTiiK, 73 Seikoo |
-| 16 | Karmine Corp | Rocket League | 76 Vatira, 77 Atow, 78 dralii |
-| 17 | Gentle Mates | Rocket League | 81 Rise, 82 Radosin, 83 juicy |
-| 18 | Complexity | Rocket League | 86 Atomic, 87 Daniel, 88 Torment |
+| 9 | T1 | LEAGUE OF LEGENDS | 41 Faker, 42 Zeus, 43 Oner, 44 Gumayusi, 45 Keria |
+| 10 | Gen.G | LEAGUE OF LEGENDS | 46 Kiin, 47 Canyon, 48 Chovy, 49 Peyz, 50 Lehends |
+| 11 | Fnatic | LEAGUE OF LEGENDS | 51 Oscarinin, 52 Razork, 53 Humanoid, 54 Noah, 55 Jun |
+| 12 | G2 Esports LoL | LEAGUE OF LEGENDS | 56 BrokenBlade, 57 Yike, 58 Caps, 59 Hans Sama, 60 Mikyx |
+| 13 | Team Liquid | LEAGUE OF LEGENDS | 61 Impact, 62 UmTi, 63 APA, 64 Yeon, 65 CoreJJ |
+| 14 | Cloud9 | LEAGUE OF LEGENDS | 66 Fudge, 67 Blaber, 68 Jojopyun, 69 Berserker, 70 Vulcan |
+| 15 | Team BDS | ROCKET LEAGUE | 71 M0nkey M00n, 72 ExoTiiK, 73 Seikoo |
+| 16 | Karmine Corp | ROCKET LEAGUE | 76 Vatira, 77 Atow, 78 dralii |
+| 17 | Gentle Mates | ROCKET LEAGUE | 81 Rise, 82 Radosin, 83 juicy |
+| 18 | Complexity | ROCKET LEAGUE | 86 Atomic, 87 Daniel, 88 Torment |
 
 ### Kaj je v seedu
 
-**Match Service** (ID-ji tekem 1–13):
+**Match Service** (tekme 1–13, ID `d0000000-…-0000000000NN`):
 
 | match | turnir / krog | Ekipi | Status |
 |---|---|---|---|
@@ -221,7 +139,7 @@ Napake: `{"detail": "..."}` – 400 napačen vnos (ekipa ne igra v tekmi, neodlo
 | Metoda | Pot | Kdo kliče | Opis |
 |---|---|---|---|
 | POST | `/v1/events/match-completed` | Match Service (dogodek) | obdela `MatchCompleted`, idempotentno po `match_id` (202) |
-| GET | `/v1/ratings?game=&teamIds=1,2,3&season_id=` | Tournament (seeding) | ratingi več ekip naenkrat |
+| GET | `/v1/ratings?game=&teamIds={uuid},{uuid}&season_id=` | Tournament (seeding) | ratingi več ekip naenkrat |
 | GET | `/v1/ratings/teams/{team_id}?game=&season_id=` | Tournament, Gateway | rating ekipe (če ga ni: 1000, `provisional=true`) |
 | GET | `/v1/ratings/players/{player_id}?game=&season_id=` | Gateway | rating igralca |
 | GET | `/v1/ratings/{TEAM\|PLAYER}/{entity_id}/history?game=&season_id=` | Gateway | zgodovina ratinga |
@@ -257,24 +175,22 @@ Match Service po prehodu v COMPLETED pošlje `HTTP POST` (JSON) na vsak URL iz `
 ```json
 {
   "event_id": "0b5e8f3c-6a43-4a8e-9a55-0f2f1f6f4b0e",
-  "match_id": 14,
-  "tournament_id": 1,
+  "match_id": "787c6dea-240d-4838-b1db-d6b9a7a94e0a",
+  "tournament_id": "c0000000-0000-4000-8000-000000000001",
   "round": 3,
   "game": "CS2",
-  "team_a_id": 7,
-  "team_a_name": "Astralis",
-  "team_a_player_ids": [31, 32, 33, 34, 35],
-  "team_b_id": 8,
-  "team_b_name": "Heroic",
-  "team_b_player_ids": [36, 37, 38, 39, 40],
+  "team_a_id": "a0000000-0000-4000-8000-000000000007",
+  "team_a_player_ids": ["b0000000-0000-4000-8000-000000000031", "..."],
+  "team_b_id": "a0000000-0000-4000-8000-000000000008",
+  "team_b_player_ids": ["b0000000-0000-4000-8000-000000000036", "..."],
   "score_a": 16,
   "score_b": 9,
-  "winner_team_id": 7,
+  "winner_team_id": "a0000000-0000-4000-8000-000000000007",
   "completed_at": "2026-12-01T18:14:57.861449+00:00"
 }
 ```
 
-`*_name` in `*_player_ids` so lahko `null`. Porabnik naj dogodek obdela idempotentno (`match_id` oz. `event_id`) in vrne 2xx.
+`*_player_ids` so lahko `null`. Porabnik naj dogodek obdela idempotentno (`match_id` oz. `event_id`) in vrne 2xx.
 
 **Kako se naročiš:** v svoji storitvi naredi endpoint, ki sprejme zgornji JSON, in njegov URL dodaj v `MATCH_COMPLETED_SUBSCRIBERS` (ločeno z vejico), npr.:
 
@@ -292,53 +208,55 @@ MATCH_COMPLETED_SUBSCRIBERS=http://rating-service:8000/v1/events/match-completed
 ```bash
 M=http://localhost:8002/v1
 R=http://localhost:8003/v1
+T7=a0000000-0000-4000-8000-000000000007   # Astralis
+T8=a0000000-0000-4000-8000-000000000008   # Heroic
+C1=c0000000-0000-4000-8000-000000000001   # FERI CS2 Winter Cup
 
-# 1. ustvari tekmo (Astralis – Heroic)
-curl -X POST $M/matches -H "Content-Type: application/json" -d '{"tournament_id":1,"round":3,"game":"CS2","team_a_id":7,"team_a_name":"Astralis","team_a_player_ids":[31,32,33,34,35],"team_b_id":8,"team_b_name":"Heroic","team_b_player_ids":[36,37,38,39,40]}'
-# -> {"id":14,"status":"SCHEDULED",...}
+# 1. ustvari tekmo – odgovor vsebuje nov "id" (UUID), shrani ga v ID
+curl -X POST $M/matches -H "Content-Type: application/json" -d "{\"tournament_id\":\"$C1\",\"round\":3,\"game\":\"CS2\",\"team_a_id\":\"$T7\",\"team_b_id\":\"$T8\"}"
+ID=<id iz odgovora>
 
-# 2. Astralis predlaga termin, Heroic potrdi -> READY
-curl -X POST $M/matches/14/schedule/propose -H "Content-Type: application/json" -d '{"team_id":7,"proposed_at":"2026-12-05T18:00:00Z"}'
-curl -X POST $M/matches/14/schedule/confirm -H "Content-Type: application/json" -d '{"team_id":8}'
+# 2. T7 predlaga termin, T8 potrdi -> READY
+curl -X POST $M/matches/$ID/schedule/propose -H "Content-Type: application/json" -d "{\"team_id\":\"$T7\",\"proposed_at\":\"2026-12-05T18:00:00Z\"}"
+curl -X POST $M/matches/$ID/schedule/confirm -H "Content-Type: application/json" -d "{\"team_id\":\"$T8\"}"
 
 # 3. start -> IN_PROGRESS
-curl -X POST $M/matches/14/start
+curl -X POST $M/matches/$ID/start
 
 # 4. obe ekipi vneseta enak rezultat -> AWAITING_CONFIRMATION -> COMPLETED (+ MatchCompleted)
-curl -X POST $M/matches/14/results -H "Content-Type: application/json" -d '{"team_id":7,"score_a":16,"score_b":9}'
-curl -X POST $M/matches/14/results -H "Content-Type: application/json" -d '{"team_id":8,"score_a":16,"score_b":9}'
+curl -X POST $M/matches/$ID/results -H "Content-Type: application/json" -d "{\"team_id\":\"$T7\",\"score_a\":16,\"score_b\":9}"
+curl -X POST $M/matches/$ID/results -H "Content-Type: application/json" -d "{\"team_id\":\"$T8\",\"score_a\":16,\"score_b\":9}"
 
 # 5. preveri rating, zgodovino in lestvico
-curl "$R/ratings/teams/7?game=CS2"
-curl "$R/ratings/TEAM/7/history?game=CS2"
+curl "$R/ratings/teams/$T7?game=CS2"
+curl "$R/ratings/TEAM/$T7/history?game=CS2"
 curl "$R/leaderboards?game=CS2"
-curl "$R/ratings?game=CS2&teamIds=7,8"
+curl "$R/ratings?game=CS2&teamIds=$T7,$T8"
 ```
 
 ### Spor in odločitev
 
 ```bash
-# seedana tekma 3 (MOUZ – Spirit) je že DISPUTED s sporom 1
-curl $M/matches/3/disputes
+D3=d0000000-0000-4000-8000-000000000003   # MOUZ – Spirit, že DISPUTED s sporom 1
+D5=d0000000-0000-4000-8000-000000000005   # NAVI – Vitality, IN_PROGRESS
+T1=a0000000-0000-4000-8000-000000000001
+T3=a0000000-0000-4000-8000-000000000003
 
-# admin določi končni rezultat -> COMPLETED + MatchCompleted
-curl -X POST $M/matches/3/disputes/1/resolve -H "Content-Type: application/json" -d '{"score_a":1,"score_b":2,"resolution":"Map 3 awarded to Team Spirit based on VOD"}'
+curl $M/matches/$D3/disputes
+curl -X POST $M/matches/$D3/disputes/1/resolve -H "Content-Type: application/json" -d '{"score_a":1,"score_b":2,"resolution":"Map 3 awarded to Team Spirit based on VOD"}'
 
-# ali: neujemanje rezultatov na tekmi 5 (IN_PROGRESS) -> samodejni spor -> ponovna tekma
-curl -X POST $M/matches/5/results -H "Content-Type: application/json" -d '{"team_id":1,"score_a":2,"score_b":0}'
-curl -X POST $M/matches/5/results -H "Content-Type: application/json" -d '{"team_id":3,"score_a":0,"score_b":2}'
-curl $M/matches/5/disputes          # id samodejno odprtega spora
-curl -X POST $M/matches/5/disputes/2/resolve -H "Content-Type: application/json" -d '{"rematch":true}'
-# -> status SCHEDULED, rezultati pobrisani
-
-# ročni spor z dokazom (tekma 4 čaka na potrditev)
-curl -X POST $M/matches/4/disputes -H "Content-Type: application/json" -d '{"team_id":8,"reason":"Round 24 was played with a disconnected player","evidence_url":"https://www.twitch.tv/videos/2201945736"}'
+# neujemanje rezultatov na tekmi 5 -> samodejni spor -> ponovna tekma
+curl -X POST $M/matches/$D5/results -H "Content-Type: application/json" -d "{\"team_id\":\"$T1\",\"score_a\":2,\"score_b\":0}"
+curl -X POST $M/matches/$D5/results -H "Content-Type: application/json" -d "{\"team_id\":\"$T3\",\"score_a\":0,\"score_b\":2}"
+curl $M/matches/$D5/disputes          # id samodejno odprtega spora (2)
+curl -X POST $M/matches/$D5/disputes/2/resolve -H "Content-Type: application/json" -d '{"rematch":true}'
 ```
 
 ### Ostalo
 
 ```bash
-curl -X POST $M/matches/8/forfeit -H "Content-Type: application/json" -d '{"team_id":6}'   # Spirit zamudi -> Heroic zmaga
+D8=d0000000-0000-4000-8000-000000000008
+curl -X POST $M/matches/$D8/forfeit -H "Content-Type: application/json" -d '{"team_id":"a0000000-0000-4000-8000-000000000006"}'   # Spirit zamudi -> Heroic zmaga
 curl -X POST "$R/ratings/decay?days=30&amount=25"
 curl -X POST $R/seasons/2/close
 curl -X POST $R/seasons -H "Content-Type: application/json" -d '{"name":"Season 2","game":"CS2"}'
@@ -351,3 +269,4 @@ curl -X POST $R/seasons -H "Content-Type: application/json" -d '{"name":"Season 
 - Dogodek nima skupne ovojnice (`eventType`, `version`, `correlationId`), ima pa `event_id`. Polja so v snake_case.
 - Rating Service uporablja Elo (MVP), ne Glicko-2. Idempotenca je po `match_id`.
 - Brez avtentikacije, enoten model napak je FastAPI `{"detail": ...}`.
+- Match in Rating ne hranita imen ekip in igralcev (te so v Team oz. Player & Auth Service), samo njihove UUID-je.

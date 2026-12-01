@@ -1,9 +1,0 @@
-services:
-  player-auth:
-    build:
-      context: .
-    image: player-auth-service:local
-    env_file:
-      - .env.local
-    ports:
-      - "8080:8080"

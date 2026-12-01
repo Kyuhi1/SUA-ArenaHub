@@ -33,7 +33,7 @@ public class BracketController(TournamentDb db, RatingClient ratings, ILogger<Br
             return StateConflict($"Prijavljenih je {tournament.Registrations.Count} ekip, potrebnih je vsaj {tournament.MinTeams}.");
 
         // Načrtovana degradacija: brez ratingov turnir vseeno začne z naključnim seedingom.
-        Dictionary<string, double>? teamRatings = null;
+        Dictionary<Guid, double>? teamRatings = null;
         try
         {
             teamRatings = await ratings.GetRatings(tournament.Game, tournament.Registrations.Select(r => r.TeamId), ct);

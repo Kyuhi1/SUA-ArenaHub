@@ -15,7 +15,7 @@ Je lastnik podatkov o turnirjih; druge storitve do njih dostopajo samo prek tega
 | Entiteta | Polja |
 |---|---|
 | Tournament | id, name, game, minTeams, maxTeams, registrationDeadline, status, createdAt |
-| Registration | tournamentId, teamId, teamName, seed |
+| Registration | tournamentId, teamId (UUID ekipe iz Team Service), seed |
 | BracketMatch | tournamentId, round, position, teamAId, teamBId, winnerTeamId |
 
 ### Življenjski cikel
@@ -25,6 +25,8 @@ Je lastnik podatkov o turnirjih; druge storitve do njih dostopajo samo prek tega
 ### Pravila
 - Turnir se ureja samo v `DRAFT`, ekipe se prijavljajo in odjavljajo samo v `REGISTRATION`.
 - Ekipa mora obstajati in igrati isto igro (preveri Team Service); največ `maxTeams` ekip.
+- Storitev hrani samo ID ekipe (UUID) – ime in sestava ekipe sta v Team Service.
+- Imena iger so v skupnem zapisu z velikimi črkami (`cs2` → `CS2`, `League of Legends` → `LEAGUE OF LEGENDS`).
 - Start zahteva vsaj `minTeams` ekip. Format: single elimination.
   Velikost bracketa je naslednja potenca 2, najboljši seedi dobijo bye.
 - Seeding po ratingu (Rating Service); če ta ni dosegljiv, naključni seeding.
@@ -86,14 +88,14 @@ Nastavitve za ta način so v `appsettings.Development.json`: baza na `localhost:
 
 ## Testiranje
 
-Testni podatki se naložijo sami (`SeedTestData`) in uporabljajo dogovorjene ID-je ekipe (tabela v `02-StoritveBrunec/README.md`): turnir **FERI CS2 Winter Cup** je v stanju `REGISTRATION`, ekipi `1` (Natus Vincere) in `2` (FaZe Clan) sta že prijavljeni.
+Testni podatki se naložijo sami (`SeedTestData`) in uporabljajo skupne testne ID-je (korenski README): turnir **FERI CS2 Winter Cup** (`c0000000-0000-4000-8000-000000000001`) je v stanju `REGISTRATION`, ekipi `a0000000-…-000000000001` in `a0000000-…-000000000002` sta že prijavljeni.
 
 Najhitreje testiraš v Scalarju ali z `TournamentService.http` (nastavi `@host = http://localhost:8081`). Priporočen vrstni red:
 
-1. `GET /v1/tournaments?status=REGISTRATION` – poišči id turnirja FERI CS2 Winter Cup.
-2. `POST .../start` → `200` in bracket: NAVI (1) igra proti FaZe (2), seeda določi rating iz Rating Service. V `docker compose logs tournament-service` je vrstica »seeding po ratingu«.
+1. `GET /v1/tournaments?status=REGISTRATION` – turnir FERI CS2 Winter Cup.
+2. `POST /v1/tournaments/c0000000-0000-4000-8000-000000000001/start` → `200` in bracket ekipa 1 – ekipa 2; seeda določi rating iz Rating Service. V `docker compose logs tournament-service` je vrstica »seeding po ratingu«.
 3. `GET .../bracket` in `GET .../registrations` – tekme in seedi so shranjeni, turnir je `IN_PROGRESS`; ponovni start vrne `409`.
 4. Življenjski cikel na novem turnirju: `POST /v1/tournaments` → `PUT .../status` `REGISTRATION` → `PUT .../status` `CANCELLED` → `DELETE` → `204`. Prepovedani koraki (npr. urejanje po odprtju prijav) vrnejo `409`.
-5. Prijava ekipe (`POST .../registrations` z `{ "teamId": "3" }`): dokler Team Service ni vključen, vrne `503` (»Team Service ni dosegljiv«). Ko bo, vrne `201`, ponovna prijava `409`, ekipa druge igre ali neobstoječa ekipa pa `422`.
+5. Prijava ekipe na turnir v stanju `REGISTRATION`: ID ekipe CS2 iz `GET http://localhost:8083/v1/teams` → `201`, ponovna prijava → `409`, ekipa druge igre ali neobstoječ UUID → `422`, ID, ki ni UUID → `400`.
 
-**Izpad Rating Service:** `docker compose stop rating-service` (iz korena), nato start novega turnirja – uspe z naključnim seedingom, v dnevniku je opozorilo. Storitev znova zaženeš z `docker compose start rating-service`.
+**Izpadi:** `docker compose stop team-service` (iz korena) – prijava vrne `503`, ostalo deluje. `docker compose stop rating-service` – start turnirja uspe z naključnim seedingom, v dnevniku je opozorilo. Storitev znova zaženeš z `docker compose start <ime>`.

@@ -3,7 +3,7 @@ using TournamentService.Models;
 namespace TournamentService.Dtos;
 
 /// <summary>Tekma bracketa; TeamBId = null pomeni bye (TeamA takoj napreduje).</summary>
-public record BracketMatchResponse(int Round, int Position, string? TeamAId, string? TeamBId, string? WinnerTeamId);
+public record BracketMatchResponse(int Round, int Position, Guid? TeamAId, Guid? TeamBId, Guid? WinnerTeamId);
 
 public static class BracketMapping
 {

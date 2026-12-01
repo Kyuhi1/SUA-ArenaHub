@@ -3,25 +3,22 @@ using System.Text.Json;
 
 namespace TournamentService.Clients;
 
-/// <summary>
-/// Del odgovora Team Service, ki ga potrebujemo; ostala polja (tudi teamId, ki je lahko število ali niz)
-/// se prezrejo, zato sprememba tipa ID-ja pri Team Service naše storitve ne pokvari.
-/// </summary>
-public record TeamRoster(string Name, string Game);
+/// <summary>Del odgovora Team Service, ki ga potrebujemo (igra ekipe); ostala polja se prezrejo.</summary>
+public record TeamRoster(string Game);
 
-/// <summary>Klient za Team Service (Patrik Bevc), pogodba: GET /v1/teams/{teamId}/roster.</summary>
+/// <summary>Klient za Team Service (Patrik Bevc), pogodba: GET /v1/teams/{teamId} (ID ekipe je UUID).</summary>
 public class TeamClient(HttpClient http)
 {
     /// <summary>
-    /// Vrne podatke ekipe ali null, če ekipa ne obstaja (404).
+    /// Vrne podatke ekipe ali null, če ekipa ne obstaja (404 ali 400).
     /// Ob izpadu storitve vrže <see cref="ServiceUnavailableException"/>.
     /// </summary>
-    public async Task<TeamRoster?> GetRoster(string teamId, CancellationToken ct)
+    public async Task<TeamRoster?> GetRoster(Guid teamId, CancellationToken ct)
     {
         try
         {
-            using var response = await http.GetAsync($"v1/teams/{Uri.EscapeDataString(teamId)}/roster", ct);
-            if (response.StatusCode == HttpStatusCode.NotFound) return null;
+            using var response = await http.GetAsync($"v1/teams/{teamId}", ct);
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return null;
 
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<TeamRoster>(ct);

@@ -25,7 +25,7 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
     {
         var query = db.Tournaments.AsNoTracking();
         if (status is not null) query = query.Where(t => t.Status == status);
-        if (game is not null) query = query.Where(t => t.Game == game);
+        if (game is not null) query = query.Where(t => t.Game == Games.Normalize(game));
 
         var tournaments = await query.OrderByDescending(t => t.CreatedAt).ToListAsync();
         return tournaments.Select(t => t.ToResponse()).ToList();

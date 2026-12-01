@@ -1,10 +1,13 @@
 @host = http://localhost:5033
-@id = 00000000-0000-0000-0000-000000000000
+@id = c0000000-0000-4000-8000-000000000001
+# ekipe iz Team Service (GET http://localhost:8083/v1/teams)
+@teamCs2 = 22222222-2222-4222-8222-222222222222
+@teamOtherGame = 11111111-1111-4111-8111-111111111111
 
 ### zdravje
 GET {{host}}/health
 
-### ustvari turnir → 201 (id iz odgovora prepiši v @id zgoraj)
+### ustvari turnir → 201 (za teste urejanja id iz odgovora prepiši v @id)
 POST {{host}}/v1/tournaments
 Content-Type: application/json
 
@@ -61,31 +64,31 @@ Content-Type: application/json
 ### izbriši → 204 (DRAFT/CANCELLED), 409 (REGISTRATION)
 DELETE {{host}}/v1/tournaments/{{id}}
 
-### --- PRIJAVE (@id = id turnirja "FERI CS2 Winter Cup") ---
+### --- PRIJAVE (@id = turnir v stanju REGISTRATION) ---
 
-### seznam prijav → ekipi 1 in 2
+### seznam prijav
 GET {{host}}/v1/tournaments/{{id}}/registrations
 
-### prijavi ekipo 3 → 201 (drugič → 409)
+### prijavi ekipo CS2 → 201 (drugič → 409)
 POST {{host}}/v1/tournaments/{{id}}/registrations
 Content-Type: application/json
 
-{ "teamId": "3" }
+{ "teamId": "{{teamCs2}}" }
 
-### napačna igra (League of Legends) → 422
+### ekipa druge igre → 422
 POST {{host}}/v1/tournaments/{{id}}/registrations
 Content-Type: application/json
 
-{ "teamId": "9" }
+{ "teamId": "{{teamOtherGame}}" }
 
 ### neobstoječa ekipa → 422
 POST {{host}}/v1/tournaments/{{id}}/registrations
 Content-Type: application/json
 
-{ "teamId": "99" }
+{ "teamId": "a0000000-0000-4000-8000-000000000099" }
 
-### odjavi ekipo 3 → 204 (drugič → 404)
-DELETE {{host}}/v1/tournaments/{{id}}/registrations/3
+### odjavi ekipo → 204 (drugič → 404)
+DELETE {{host}}/v1/tournaments/{{id}}/registrations/{{teamCs2}}
 
 ### --- START IN BRACKET (@id = "FERI CS2 Winter Cup") ---
 

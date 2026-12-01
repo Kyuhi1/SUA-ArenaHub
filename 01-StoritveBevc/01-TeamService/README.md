@@ -37,7 +37,7 @@ Osnovna pot: `/v1`
 | DELETE | `/v1/teams/{teamId}/members/{playerId}` | Odstrani člana |
 | DELETE | `/v1/teams/{teamId}` | Izbriše ekipo, če roster ni zaklenjen |
 
-OpenAPI dokumentacija bo na voljo na `/v3/api-docs.yaml`, Swagger UI pa na `/swagger-ui.html`, ko bo dodana Springdoc odvisnost.
+OpenAPI dokumentacija je na `/v3/api-docs` (YAML: `/v3/api-docs.yaml`), Swagger UI pa na `/swagger-ui/index.html`.
 
 ## Dogodki in povezovanje storitev
 
@@ -50,7 +50,7 @@ OpenAPI dokumentacija bo na voljo na `/v3/api-docs.yaml`, Swagger UI pa na `/swa
 ### Lokalno
 
 1. V IntelliJ Run Configuration nastavi okoljske spremenljivke `DB_HOST`, `DB_USERNAME` in `DB_PASSWORD` za Team Service Supabase projekt.
-2. Nastavi `PLAYER_AUTH_BASE_URL` na naslov Player & Auth Service. Če Player Auth teče lokalno na portu 8080, Team Service zaženi na drugem portu, na primer z `SERVER_PORT=8081`.
+2. Nastavi `SERVICES_PLAYER_AUTH_BASE_URL` na naslov Player & Auth Service (npr. `http://localhost:8082`, če teče v Dockerju). Team Service zaženi na vratih, ki jih ne uporablja nobena druga storitev, npr. `SERVER_PORT=8083`.
 3. V korenski mapi storitve zaženi:
 
        ./mvnw spring-boot:run
@@ -59,11 +59,11 @@ Aplikacija posluša na portu, nastavljenem z `SERVER_PORT` (privzeto 8080).
 
 ### Docker
 
-Ukaza zaženi iz mape Team Service:
+Storitvi Player & Auth in Team sta v skupni datoteki `01-StoritveBevc/docker-compose.yml`, ki jo vključi korenski `docker-compose.yml`.
 
-    docker build -t team-service .
-    docker run --rm --name team-service --env-file .env.local -p 8081:8080 team-service
+1. V mapi storitve kopiraj `.env.example` v `.env` in vpiši povezavo do Supabase (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`). Datoteka `.env` je v `.gitignore` in se ne oddaja v repozitorij.
+2. Iz korena repozitorija zaženi celoten sistem z `docker compose up --build -d` ali samo to storitev z `docker compose up --build -d team-service`.
 
-Datoteka `.env.local` mora vsebovati `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD` in `PLAYER_AUTH_BASE_URL`. Če sta oba servisa v istem Docker omrežju, naj `PLAYER_AUTH_BASE_URL` kaže na ime Player Auth kontejnerja. Datoteke `.env.local` ne dodajaj v repozitorij.
+Iz računalnika je storitev dosegljiva na `http://localhost:8083` (v kontejnerju posluša na 8080), Swagger UI na `http://localhost:8083/swagger-ui/index.html`.
 
-Aplikacija je iz računalnika dosegljiva na `http://localhost:8081`. V kontejnerju posluša na portu 8080.
+Compose Team Service samodejno nastavi naslov Player & Auth Service (`SERVICES_PLAYER_AUTH_BASE_URL=http://player-auth-service:8080`).
