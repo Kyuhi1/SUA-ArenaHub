@@ -53,3 +53,26 @@ class SeasonOut(BaseModel):
 
 class ErrorOut(BaseModel):
     detail: str
+
+
+class MatchCompletedEvent(BaseModel):
+    event_id: str | None = None
+    match_id: int
+    tournament_id: int | None = None
+    round: int | None = None
+    game: str = Field(examples=["CS2"])
+    team_a_id: int
+    team_a_name: str | None = None
+    team_a_player_ids: list[int] | None = None
+    team_b_id: int
+    team_b_name: str | None = None
+    team_b_player_ids: list[int] | None = None
+    score_a: int
+    score_b: int
+    winner_team_id: int | None = None
+    completed_at: datetime
+
+
+class EventAck(BaseModel):
+    match_id: int
+    status: str = Field(examples=["processed", "ignored"])
