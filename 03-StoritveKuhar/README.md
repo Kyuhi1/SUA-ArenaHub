@@ -1,6 +1,6 @@
 # Storitve – Matic Kuhar
 
-**Tehnologije:** .NET (CoreWCF), Vite + React
+**Tehnologije:** C# (ASP.NET Core, REST), Vite + React
 
 | Storitev | Mapa |
 |---|---|

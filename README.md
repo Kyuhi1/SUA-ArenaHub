@@ -9,7 +9,7 @@ Idejna zasnova: [00-Documentation/00-IdejaProjekta.pdf](00-Documentation/00-Idej
 
 | Član | Storitve | Tehnologije | Mapa |
 |---|---|---|---|
-| Matic Kuhar | Frontend, Frontend API (API Gateway), Tournament Service | .NET (CoreWCF), Vite + React | [03-StoritveKuhar](03-StoritveKuhar/) |
+| Matic Kuhar | Frontend, Frontend API (API Gateway), Tournament Service | C# (ASP.NET Core, REST), Vite + React | [03-StoritveKuhar](03-StoritveKuhar/) |
 | Tilen Brunec | Match Service, Rating Service | Python, FastAPI | [02-StoritveBrunec](02-StoritveBrunec/) |
 | Patrik Bevc | Player & Auth Service, Team Service | Java, Spring Boot | [01-StoritveBevc](01-StoritveBevc/) |
 

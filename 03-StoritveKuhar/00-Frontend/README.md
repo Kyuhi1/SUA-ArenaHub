@@ -7,7 +7,7 @@
 Spletni uporabniški vmesnik ArenaHub; komunicira izključno prek Gatewaya.
 
 ## API
-_TODO: pogodba (OpenAPI / WSDL) in ključne operacije._
+_TODO: uporabljene operacije Gatewaya (OpenAPI)._
 
 ## Dogodki
 _TODO: objavljeni in porabljeni dogodki._
