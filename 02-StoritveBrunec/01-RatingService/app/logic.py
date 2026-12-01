@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .models import (
@@ -11,6 +11,7 @@ from .models import (
     RatingHistory,
     Season,
     SeasonStatus,
+    utcnow,
 )
 from .schemas import MatchCompletedEvent
 
@@ -114,3 +115,32 @@ def process_match_completed(db: Session, event: MatchCompletedEvent) -> bool:
                 apply_result(db, player, average_a, 1 - score_a, event.match_id, event.completed_at)
     db.commit()
     return True
+
+
+def apply_decay(db: Session, days: int, amount: int, game: str | None) -> list[Rating]:
+    cutoff = utcnow() - timedelta(days=days)
+    query = (
+        select(Rating)
+        .outerjoin(Season, Rating.season_id == Season.id)
+        .where(
+            Rating.last_played_at < cutoff,
+            Rating.rating > INITIAL_RATING,
+            or_(Rating.season_id.is_(None), Season.status == SeasonStatus.ACTIVE.value),
+        )
+    )
+    if game is not None:
+        query = query.where(Rating.game == game)
+    ratings = db.scalars(query).all()
+    for rating in ratings:
+        old = rating.rating
+        rating.rating = max(INITIAL_RATING, old - amount)
+        db.add(RatingHistory(
+            entity_type=rating.entity_type,
+            entity_id=rating.entity_id,
+            game=rating.game,
+            season_id=rating.season_id,
+            old_rating=old,
+            new_rating=rating.rating,
+        ))
+    db.commit()
+    return ratings

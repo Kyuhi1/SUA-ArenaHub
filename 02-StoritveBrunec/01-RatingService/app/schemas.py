@@ -80,3 +80,10 @@ class EventAck(BaseModel):
 
 class LeaderboardEntry(RatingOut):
     rank: int
+
+
+class DecayResult(BaseModel):
+    days: int
+    amount: int
+    affected: int
+    ratings: list[RatingOut]

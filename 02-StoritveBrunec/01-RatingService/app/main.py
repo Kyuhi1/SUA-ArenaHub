@@ -5,9 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
-from .logic import active_season, default_rating, find_rating, process_match_completed
+from .logic import active_season, apply_decay, default_rating, find_rating, process_match_completed
 from .models import EntityType, Rating, RatingHistory, Season, SeasonStatus, utcnow
 from .schemas import (
+    DecayResult,
     ErrorOut,
     EventAck,
     LeaderboardEntry,
@@ -159,6 +160,18 @@ def close_season(season_id: int, db: Session = Depends(get_db)):
     season.ended_at = utcnow()
     db.commit()
     return season
+
+
+
+@router.post("/ratings/decay", response_model=DecayResult, tags=["ratings"])
+def decay(
+    days: int = Query(30, ge=1),
+    amount: int = Query(25, ge=1),
+    game: str | None = None,
+    db: Session = Depends(get_db),
+):
+    ratings = apply_decay(db, days, amount, game)
+    return DecayResult(days=days, amount=amount, affected=len(ratings), ratings=ratings)
 
 
 app.include_router(router)
