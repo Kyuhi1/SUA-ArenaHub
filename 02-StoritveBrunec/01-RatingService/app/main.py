@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
-from .logic import process_match_completed
-from .schemas import ErrorOut, EventAck, MatchCompletedEvent
+from .logic import default_rating, find_rating, process_match_completed
+from .models import EntityType, RatingHistory
+from .schemas import ErrorOut, EventAck, MatchCompletedEvent, RatingHistoryOut, RatingOut
 
 
 @asynccontextmanager
@@ -37,6 +39,53 @@ def match_completed(event: MatchCompletedEvent, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Winner must be one of the teams")
     processed = process_match_completed(db, event)
     return EventAck(match_id=event.match_id, status="processed" if processed else "ignored")
+
+
+
+def rating_or_default(db: Session, entity_type: EntityType, entity_id: int, game: str, season_id: int | None):
+    return find_rating(db, entity_type, entity_id, game, season_id) or default_rating(entity_type, entity_id, game, season_id)
+
+
+@router.get("/ratings", response_model=list[RatingOut], tags=["ratings"], responses={400: {"model": ErrorOut}})
+def team_ratings(
+    game: str,
+    team_ids: str = Query(alias="teamIds", description="Comma separated team ids, e.g. 1,2,3"),
+    season_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    try:
+        ids = [int(value) for value in team_ids.split(",") if value.strip()]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="teamIds must be a comma separated list of integers")
+    return [rating_or_default(db, EntityType.TEAM, team_id, game, season_id) for team_id in ids]
+
+
+@router.get("/ratings/teams/{team_id}", response_model=RatingOut, tags=["ratings"])
+def team_rating(team_id: int, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
+    return rating_or_default(db, EntityType.TEAM, team_id, game, season_id)
+
+
+@router.get("/ratings/players/{player_id}", response_model=RatingOut, tags=["ratings"])
+def player_rating(player_id: int, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
+    return rating_or_default(db, EntityType.PLAYER, player_id, game, season_id)
+
+
+@router.get("/ratings/{entity_type}/{entity_id}/history", response_model=list[RatingHistoryOut], tags=["ratings"])
+def rating_history(
+    entity_type: EntityType,
+    entity_id: int,
+    game: str | None = None,
+    season_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    query = select(RatingHistory).where(
+        RatingHistory.entity_type == entity_type.value,
+        RatingHistory.entity_id == entity_id,
+        RatingHistory.season_id.is_(None) if season_id is None else RatingHistory.season_id == season_id,
+    )
+    if game is not None:
+        query = query.where(RatingHistory.game == game)
+    return db.scalars(query.order_by(RatingHistory.created_at, RatingHistory.id)).all()
 
 
 app.include_router(router)
