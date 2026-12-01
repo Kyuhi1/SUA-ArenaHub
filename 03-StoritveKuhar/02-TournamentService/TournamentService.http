@@ -1,0 +1,3 @@
+@TournamentService_HostAddress = http://localhost:5033
+
+GET {{TournamentService_HostAddress}}/health
