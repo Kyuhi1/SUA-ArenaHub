@@ -1,0 +1,96 @@
+@host = http://localhost:5033
+@id = 00000000-0000-0000-0000-000000000000
+
+### zdravje
+GET {{host}}/health
+
+### ustvari turnir → 201 (id iz odgovora prepiši v @id zgoraj)
+POST {{host}}/v1/tournaments
+Content-Type: application/json
+
+{
+  "name": "FERI CS2 Cup",
+  "game": "CS2",
+  "minTeams": 2,
+  "maxTeams": 8,
+  "registrationDeadline": "2027-01-15T18:00:00+01:00"
+}
+
+### neveljavno → 400 z napakami po poljih
+POST {{host}}/v1/tournaments
+Content-Type: application/json
+
+{
+  "name": "X",
+  "game": "CS2",
+  "minTeams": 8,
+  "maxTeams": 2,
+  "registrationDeadline": "2020-01-01T00:00:00Z"
+}
+
+### seznam (filter)
+GET {{host}}/v1/tournaments?status=DRAFT&game=CS2
+
+### podrobnosti → 200 / 404
+GET {{host}}/v1/tournaments/{{id}}
+
+### uredi → 200 (v DRAFT), 409 (v drugih stanjih)
+PUT {{host}}/v1/tournaments/{{id}}
+Content-Type: application/json
+
+{
+  "name": "FERI CS2 Cup 2027",
+  "game": "CS2",
+  "minTeams": 2,
+  "maxTeams": 16,
+  "registrationDeadline": "2027-01-20T18:00:00+01:00"
+}
+
+### odpri prijave → 200
+PUT {{host}}/v1/tournaments/{{id}}/status
+Content-Type: application/json
+
+{ "status": "REGISTRATION" }
+
+### prekliči → 200
+PUT {{host}}/v1/tournaments/{{id}}/status
+Content-Type: application/json
+
+{ "status": "CANCELLED" }
+
+### izbriši → 204 (DRAFT/CANCELLED), 409 (REGISTRATION)
+DELETE {{host}}/v1/tournaments/{{id}}
+
+### --- PRIJAVE (@id = id turnirja "FERI CS2 Cup") ---
+
+### seznam prijav → T1, T2
+GET {{host}}/v1/tournaments/{{id}}/registrations
+
+### prijavi T3 → 201 (drugič → 409)
+POST {{host}}/v1/tournaments/{{id}}/registrations
+Content-Type: application/json
+
+{ "teamId": "T3" }
+
+### napačna igra → 422
+POST {{host}}/v1/tournaments/{{id}}/registrations
+Content-Type: application/json
+
+{ "teamId": "T4" }
+
+### neobstoječa ekipa → 422
+POST {{host}}/v1/tournaments/{{id}}/registrations
+Content-Type: application/json
+
+{ "teamId": "T99" }
+
+### odjavi T3 → 204 (drugič → 404)
+DELETE {{host}}/v1/tournaments/{{id}}/registrations/T3
+
+### --- START IN BRACKET (@id = "FERI CS2 Cup") ---
+
+### začni turnir → 200 + tekme (drugič → 409)
+POST {{host}}/v1/tournaments/{{id}}/start
+
+### bracket
+GET {{host}}/v1/tournaments/{{id}}/bracket

@@ -1,0 +1,16 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "GET", "urlPath": "/v1/ratings" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": [
+          { "teamId": "T1", "rating": 1450 },
+          { "teamId": "T2", "rating": 1600 },
+          { "teamId": "T3", "rating": 1520 }
+        ]
+      }
+    }
+  ]
+}
