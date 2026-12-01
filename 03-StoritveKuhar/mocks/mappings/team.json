@@ -1,46 +1,46 @@
 {
   "mappings": [
     {
-      "request": { "method": "GET", "url": "/v1/teams/T1/roster" },
+      "request": { "method": "GET", "url": "/v1/teams/1/roster" },
       "response": {
         "status": 200,
         "headers": { "Content-Type": "application/json" },
         "jsonBody": {
-          "teamId": "T1", "name": "Ljubljana Lions", "game": "CS2",
-          "members": [ { "playerId": "P1", "role": "CAPTAIN" }, { "playerId": "P2", "role": "PLAYER" } ]
+          "teamId": 1, "name": "Natus Vincere", "game": "CS2",
+          "members": [ { "playerId": 1, "role": "CAPTAIN" }, { "playerId": 2, "role": "PLAYER" } ]
         }
       }
     },
     {
-      "request": { "method": "GET", "url": "/v1/teams/T2/roster" },
+      "request": { "method": "GET", "url": "/v1/teams/2/roster" },
       "response": {
         "status": 200,
         "headers": { "Content-Type": "application/json" },
         "jsonBody": {
-          "teamId": "T2", "name": "Maribor Mavericks", "game": "CS2",
-          "members": [ { "playerId": "P3", "role": "CAPTAIN" }, { "playerId": "P4", "role": "PLAYER" } ]
+          "teamId": 2, "name": "FaZe Clan", "game": "CS2",
+          "members": [ { "playerId": 6, "role": "CAPTAIN" }, { "playerId": 7, "role": "PLAYER" } ]
         }
       }
     },
     {
-      "request": { "method": "GET", "url": "/v1/teams/T3/roster" },
+      "request": { "method": "GET", "url": "/v1/teams/3/roster" },
       "response": {
         "status": 200,
         "headers": { "Content-Type": "application/json" },
         "jsonBody": {
-          "teamId": "T3", "name": "Celje Cobras", "game": "CS2",
-          "members": [ { "playerId": "P5", "role": "CAPTAIN" }, { "playerId": "P6", "role": "PLAYER" } ]
+          "teamId": 3, "name": "Team Vitality", "game": "CS2",
+          "members": [ { "playerId": 11, "role": "CAPTAIN" }, { "playerId": 12, "role": "PLAYER" } ]
         }
       }
     },
     {
-      "request": { "method": "GET", "url": "/v1/teams/T4/roster" },
+      "request": { "method": "GET", "url": "/v1/teams/9/roster" },
       "response": {
         "status": 200,
         "headers": { "Content-Type": "application/json" },
         "jsonBody": {
-          "teamId": "T4", "name": "Koper Krakens", "game": "LoL",
-          "members": [ { "playerId": "P7", "role": "CAPTAIN" } ]
+          "teamId": 9, "name": "T1", "game": "League of Legends",
+          "members": [ { "playerId": 41, "role": "CAPTAIN" } ]
         }
       }
     }
