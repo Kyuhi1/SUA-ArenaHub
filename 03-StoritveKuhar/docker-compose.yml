@@ -1,6 +1,7 @@
 services:
   tournament-db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: tournament
       POSTGRES_USER: ${TOURNAMENT_DB_USER:-tournament}
@@ -20,6 +21,7 @@ services:
 
   tournament-service:
     build: ./02-TournamentService
+    restart: unless-stopped   # če baza ob zagonu ni dosegljiva, Docker storitev znova zažene
     environment:
       ConnectionStrings__TournamentDb: Host=tournament-db;Database=tournament;Username=${TOURNAMENT_DB_USER:-tournament};Password=${TOURNAMENT_DB_PASSWORD:-tournament};Gss Encryption Mode=Disable
       SeedTestData: "true"
