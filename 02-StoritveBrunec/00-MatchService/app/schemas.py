@@ -79,3 +79,16 @@ class ResultReport(BaseModel):
     team_id: int
     score_a: int = Field(ge=0)
     score_b: int = Field(ge=0)
+
+
+class DisputeCreate(BaseModel):
+    team_id: int
+    reason: str = Field(min_length=1)
+    evidence_url: str | None = Field(None, examples=["https://www.twitch.tv/videos/123456789"])
+
+
+class DisputeResolve(BaseModel):
+    resolution: str | None = None
+    rematch: bool = False
+    score_a: int | None = Field(None, ge=0)
+    score_b: int | None = Field(None, ge=0)

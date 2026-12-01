@@ -5,9 +5,27 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
-from .logic import complete_match, get_match, open_dispute, require_no_draw, require_status, require_team
-from .models import Match, MatchStatus
-from .schemas import ErrorOut, MatchCreate, MatchOut, ResultReport, ScheduleConfirm, ScheduleProposal
+from .logic import (
+    complete_match,
+    get_match,
+    open_dispute,
+    require_no_draw,
+    require_status,
+    require_team,
+    reset_for_rematch,
+)
+from .models import Dispute, DisputeStatus, Match, MatchStatus
+from .schemas import (
+    DisputeCreate,
+    DisputeOut,
+    DisputeResolve,
+    ErrorOut,
+    MatchCreate,
+    MatchOut,
+    ResultReport,
+    ScheduleConfirm,
+    ScheduleProposal,
+)
 
 
 @asynccontextmanager
@@ -119,6 +137,51 @@ def report_result(match_id: int, body: ResultReport, db: Session = Depends(get_d
         complete_match(match, body.score_a, body.score_b)
     else:
         open_dispute(db, match, body.team_id, "Reported results do not match")
+    db.commit()
+    return match
+
+
+
+@router.post("/matches/{match_id}/disputes", response_model=DisputeOut, status_code=201, tags=["disputes"], responses=CONFLICT)
+def create_dispute(match_id: int, body: DisputeCreate, db: Session = Depends(get_db)):
+    match = get_match(db, match_id)
+    require_status(match, MatchStatus.IN_PROGRESS, MatchStatus.AWAITING_CONFIRMATION)
+    require_team(match, body.team_id)
+    dispute = open_dispute(db, match, body.team_id, body.reason, body.evidence_url)
+    db.commit()
+    return dispute
+
+
+@router.get("/matches/{match_id}/disputes", response_model=list[DisputeOut], tags=["disputes"], responses=NOT_FOUND)
+def list_disputes(match_id: int, db: Session = Depends(get_db)):
+    get_match(db, match_id)
+    return db.scalars(select(Dispute).where(Dispute.match_id == match_id).order_by(Dispute.id)).all()
+
+
+@router.post(
+    "/matches/{match_id}/disputes/{dispute_id}/resolve",
+    response_model=MatchOut,
+    tags=["disputes"],
+    responses=CONFLICT,
+)
+def resolve_dispute(match_id: int, dispute_id: int, body: DisputeResolve, db: Session = Depends(get_db)):
+    match = get_match(db, match_id)
+    dispute = db.get(Dispute, dispute_id)
+    if dispute is None or dispute.match_id != match_id:
+        raise HTTPException(status_code=404, detail="Dispute not found")
+    if dispute.status != DisputeStatus.OPEN.value:
+        raise HTTPException(status_code=409, detail="Dispute is already resolved")
+    require_status(match, MatchStatus.DISPUTED)
+    if body.rematch:
+        reset_for_rematch(match)
+        dispute.resolution = body.resolution or "Rematch ordered"
+    else:
+        if body.score_a is None or body.score_b is None:
+            raise HTTPException(status_code=400, detail="Provide score_a and score_b or set rematch=true")
+        require_no_draw(body.score_a, body.score_b)
+        complete_match(match, body.score_a, body.score_b)
+        dispute.resolution = body.resolution or f"Final score set to {body.score_a}:{body.score_b}"
+    dispute.status = DisputeStatus.RESOLVED.value
     db.commit()
     return match
 

@@ -42,3 +42,11 @@ def open_dispute(db: Session, match: Match, team_id: int, reason: str, evidence_
     db.add(dispute)
     match.status = MatchStatus.DISPUTED.value
     return dispute
+
+
+def reset_for_rematch(match: Match):
+    match.report_a_score_a = match.report_a_score_b = None
+    match.report_b_score_a = match.report_b_score_b = None
+    match.score_a = match.score_b = match.winner_team_id = None
+    match.scheduled_at = match.proposed_at = match.proposed_by_team_id = None
+    match.status = MatchStatus.SCHEDULED.value
