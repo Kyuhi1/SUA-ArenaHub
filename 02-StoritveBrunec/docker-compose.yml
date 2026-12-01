@@ -1,0 +1,87 @@
+services:
+  match-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: match
+      POSTGRES_USER: ${MATCH_DB_USER:-match}
+      POSTGRES_PASSWORD: ${MATCH_DB_PASSWORD:-match}
+    volumes:
+      - match-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    ports:
+      - "5434:5432"
+
+  match-service:
+    build: ./00-MatchService
+    environment:
+      DB_HOST: match-db
+      DB_NAME: match
+      DB_USER: ${MATCH_DB_USER:-match}
+      DB_PASSWORD: ${MATCH_DB_PASSWORD:-match}
+      SEED_DATA: ${SEED_DATA:-true}
+      MATCH_COMPLETED_SUBSCRIBERS: ${MATCH_COMPLETED_SUBSCRIBERS:-http://rating-service:8000/v1/events/match-completed}
+    ports:
+      - "8002:8000"
+    depends_on:
+      match-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+  rating-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: rating
+      POSTGRES_USER: ${RATING_DB_USER:-rating}
+      POSTGRES_PASSWORD: ${RATING_DB_PASSWORD:-rating}
+    volumes:
+      - rating-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    ports:
+      - "5435:5432"
+
+  rating-service:
+    build: ./01-RatingService
+    environment:
+      DB_HOST: rating-db
+      DB_NAME: rating
+      DB_USER: ${RATING_DB_USER:-rating}
+      DB_PASSWORD: ${RATING_DB_PASSWORD:-rating}
+      SEED_DATA: ${SEED_DATA:-true}
+    ports:
+      - "8003:8000"
+    depends_on:
+      rating-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+volumes:
+  match-data:
+  rating-data:

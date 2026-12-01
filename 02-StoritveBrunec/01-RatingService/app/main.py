@@ -1,0 +1,179 @@
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .db import Base, engine, get_db
+from .logic import active_season, apply_decay, default_rating, find_rating, process_match_completed
+from .models import EntityType, Rating, RatingHistory, Season, SeasonStatus, utcnow
+from .seed import seed
+from .schemas import (
+    DecayResult,
+    ErrorOut,
+    EventAck,
+    LeaderboardEntry,
+    MatchCompletedEvent,
+    RatingHistoryOut,
+    RatingOut,
+    SeasonCreate,
+    SeasonOut,
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    seed()
+    yield
+
+
+app = FastAPI(title="ArenaHub Rating Service", version="1.0.0", lifespan=lifespan)
+router = APIRouter(prefix="/v1")
+
+
+@app.get("/health", tags=["health"])
+def health():
+    return {"status": "ok"}
+
+
+@router.post(
+    "/events/match-completed",
+    response_model=EventAck,
+    status_code=202,
+    tags=["events"],
+    responses={400: {"model": ErrorOut}},
+)
+def match_completed(event: MatchCompletedEvent, db: Session = Depends(get_db)):
+    if event.team_a_id == event.team_b_id:
+        raise HTTPException(status_code=400, detail="Teams must be different")
+    if event.winner_team_id not in (None, event.team_a_id, event.team_b_id):
+        raise HTTPException(status_code=400, detail="Winner must be one of the teams")
+    processed = process_match_completed(db, event)
+    return EventAck(match_id=event.match_id, status="processed" if processed else "ignored")
+
+
+
+def rating_or_default(db: Session, entity_type: EntityType, entity_id: int, game: str, season_id: int | None):
+    return find_rating(db, entity_type, entity_id, game, season_id) or default_rating(entity_type, entity_id, game, season_id)
+
+
+@router.get("/ratings", response_model=list[RatingOut], tags=["ratings"], responses={400: {"model": ErrorOut}})
+def team_ratings(
+    game: str,
+    team_ids: str = Query(alias="teamIds", description="Comma separated team ids, e.g. 1,2,3"),
+    season_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    try:
+        ids = [int(value) for value in team_ids.split(",") if value.strip()]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="teamIds must be a comma separated list of integers")
+    return [rating_or_default(db, EntityType.TEAM, team_id, game, season_id) for team_id in ids]
+
+
+@router.get("/ratings/teams/{team_id}", response_model=RatingOut, tags=["ratings"])
+def team_rating(team_id: int, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
+    return rating_or_default(db, EntityType.TEAM, team_id, game, season_id)
+
+
+@router.get("/ratings/players/{player_id}", response_model=RatingOut, tags=["ratings"])
+def player_rating(player_id: int, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
+    return rating_or_default(db, EntityType.PLAYER, player_id, game, season_id)
+
+
+@router.get("/ratings/{entity_type}/{entity_id}/history", response_model=list[RatingHistoryOut], tags=["ratings"])
+def rating_history(
+    entity_type: EntityType,
+    entity_id: int,
+    game: str | None = None,
+    season_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    query = select(RatingHistory).where(
+        RatingHistory.entity_type == entity_type.value,
+        RatingHistory.entity_id == entity_id,
+        RatingHistory.season_id.is_(None) if season_id is None else RatingHistory.season_id == season_id,
+    )
+    if game is not None:
+        query = query.where(RatingHistory.game == game)
+    return db.scalars(query.order_by(RatingHistory.created_at, RatingHistory.id)).all()
+
+
+
+@router.get("/leaderboards", response_model=list[LeaderboardEntry], tags=["leaderboards"])
+def leaderboard(
+    game: str,
+    entity_type: EntityType = EntityType.TEAM,
+    season_id: int | None = None,
+    limit: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    query = (
+        select(Rating)
+        .where(
+            Rating.game == game,
+            Rating.entity_type == entity_type.value,
+            Rating.season_id.is_(None) if season_id is None else Rating.season_id == season_id,
+        )
+        .order_by(Rating.rating.desc(), Rating.wins.desc(), Rating.entity_id)
+        .limit(limit)
+    )
+    return [
+        LeaderboardEntry(rank=rank, **RatingOut.model_validate(rating).model_dump())
+        for rank, rating in enumerate(db.scalars(query).all(), start=1)
+    ]
+
+
+
+@router.post("/seasons", response_model=SeasonOut, status_code=201, tags=["seasons"], responses={409: {"model": ErrorOut}})
+def create_season(body: SeasonCreate, db: Session = Depends(get_db)):
+    if active_season(db, body.game) is not None:
+        raise HTTPException(status_code=409, detail="This game already has an active season")
+    season = Season(name=body.name, game=body.game, status=SeasonStatus.ACTIVE.value, started_at=utcnow())
+    db.add(season)
+    db.commit()
+    return season
+
+
+@router.get("/seasons", response_model=list[SeasonOut], tags=["seasons"])
+def list_seasons(game: str | None = None, status: SeasonStatus | None = None, db: Session = Depends(get_db)):
+    query = select(Season).order_by(Season.id)
+    if game is not None:
+        query = query.where(Season.game == game)
+    if status is not None:
+        query = query.where(Season.status == status.value)
+    return db.scalars(query).all()
+
+
+@router.post(
+    "/seasons/{season_id}/close",
+    response_model=SeasonOut,
+    tags=["seasons"],
+    responses={404: {"model": ErrorOut}, 409: {"model": ErrorOut}},
+)
+def close_season(season_id: int, db: Session = Depends(get_db)):
+    season = db.get(Season, season_id)
+    if season is None:
+        raise HTTPException(status_code=404, detail="Season not found")
+    if season.status == SeasonStatus.CLOSED.value:
+        raise HTTPException(status_code=409, detail="Season is already closed")
+    season.status = SeasonStatus.CLOSED.value
+    season.ended_at = utcnow()
+    db.commit()
+    return season
+
+
+
+@router.post("/ratings/decay", response_model=DecayResult, tags=["ratings"])
+def decay(
+    days: int = Query(30, ge=1),
+    amount: int = Query(25, ge=1),
+    game: str | None = None,
+    db: Session = Depends(get_db),
+):
+    ratings = apply_decay(db, days, amount, game)
+    return DecayResult(days=days, amount=amount, affected=len(ratings), ratings=ratings)
+
+
+app.include_router(router)
