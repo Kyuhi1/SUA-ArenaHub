@@ -73,3 +73,9 @@ class ScheduleProposal(BaseModel):
 
 class ScheduleConfirm(BaseModel):
     team_id: int
+
+
+class ResultReport(BaseModel):
+    team_id: int
+    score_a: int = Field(ge=0)
+    score_b: int = Field(ge=0)

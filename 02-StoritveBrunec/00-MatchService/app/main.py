@@ -5,9 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
-from .logic import get_match, require_status, require_team
+from .logic import complete_match, get_match, open_dispute, require_no_draw, require_status, require_team
 from .models import Match, MatchStatus
-from .schemas import ErrorOut, MatchCreate, MatchOut, ScheduleConfirm, ScheduleProposal
+from .schemas import ErrorOut, MatchCreate, MatchOut, ResultReport, ScheduleConfirm, ScheduleProposal
 
 
 @asynccontextmanager
@@ -94,6 +94,31 @@ def start_match(match_id: int, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     require_status(match, MatchStatus.READY)
     match.status = MatchStatus.IN_PROGRESS.value
+    db.commit()
+    return match
+
+
+
+@router.post("/matches/{match_id}/results", response_model=MatchOut, tags=["results"], responses=CONFLICT)
+def report_result(match_id: int, body: ResultReport, db: Session = Depends(get_db)):
+    match = get_match(db, match_id)
+    require_status(match, MatchStatus.IN_PROGRESS, MatchStatus.AWAITING_CONFIRMATION)
+    require_team(match, body.team_id)
+    require_no_draw(body.score_a, body.score_b)
+    if body.team_id == match.team_a_id:
+        if match.report_a_score_a is not None:
+            raise HTTPException(status_code=409, detail="Team has already reported a result")
+        match.report_a_score_a, match.report_a_score_b = body.score_a, body.score_b
+    else:
+        if match.report_b_score_a is not None:
+            raise HTTPException(status_code=409, detail="Team has already reported a result")
+        match.report_b_score_a, match.report_b_score_b = body.score_a, body.score_b
+    if match.report_a is None or match.report_b is None:
+        match.status = MatchStatus.AWAITING_CONFIRMATION.value
+    elif match.report_a == match.report_b:
+        complete_match(match, body.score_a, body.score_b)
+    else:
+        open_dispute(db, match, body.team_id, "Reported results do not match")
     db.commit()
     return match
 
