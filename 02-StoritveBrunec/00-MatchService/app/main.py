@@ -1,3 +1,4 @@
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
@@ -16,7 +17,7 @@ from .logic import (
     require_team,
     reset_for_rematch,
 )
-from .models import Dispute, DisputeStatus, Match, MatchStatus
+from .models import Dispute, DisputeStatus, Match, MatchStatus, normalize_game
 from .schemas import (
     DisputeCreate,
     DisputeOut,
@@ -54,7 +55,12 @@ def health():
 def create_match(body: MatchCreate, db: Session = Depends(get_db)):
     if body.team_a_id == body.team_b_id:
         raise HTTPException(status_code=400, detail="A team cannot play against itself")
-    match = Match(**body.model_dump(), status=MatchStatus.SCHEDULED.value)
+    data = body.model_dump()
+    # ID-ji igralcev se hranijo v JSON stolpcu kot nizi
+    for key in ("team_a_player_ids", "team_b_player_ids"):
+        if data[key] is not None:
+            data[key] = [str(player_id) for player_id in data[key]]
+    match = Match(**data, status=MatchStatus.SCHEDULED.value)
     db.add(match)
     db.commit()
     return match
@@ -62,7 +68,7 @@ def create_match(body: MatchCreate, db: Session = Depends(get_db)):
 
 @router.get("/matches", response_model=list[MatchOut], tags=["matches"])
 def list_matches(
-    tournament_id: int | None = None,
+    tournament_id: uuid.UUID | None = None,
     status: MatchStatus | None = None,
     game: str | None = None,
     db: Session = Depends(get_db),
@@ -73,18 +79,18 @@ def list_matches(
     if status is not None:
         query = query.where(Match.status == status.value)
     if game is not None:
-        query = query.where(Match.game == game)
+        query = query.where(Match.game == normalize_game(game))
     return db.scalars(query).all()
 
 
 @router.get("/matches/{match_id}", response_model=MatchOut, tags=["matches"], responses=NOT_FOUND)
-def read_match(match_id: int, db: Session = Depends(get_db)):
+def read_match(match_id: uuid.UUID, db: Session = Depends(get_db)):
     return get_match(db, match_id)
 
 
 
 @router.post("/matches/{match_id}/schedule/propose", response_model=MatchOut, tags=["schedule"], responses=CONFLICT)
-def propose_schedule(match_id: int, body: ScheduleProposal, db: Session = Depends(get_db)):
+def propose_schedule(match_id: uuid.UUID, body: ScheduleProposal, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     require_status(match, MatchStatus.SCHEDULED)
     require_team(match, body.team_id)
@@ -95,7 +101,7 @@ def propose_schedule(match_id: int, body: ScheduleProposal, db: Session = Depend
 
 
 @router.post("/matches/{match_id}/schedule/confirm", response_model=MatchOut, tags=["schedule"], responses=CONFLICT)
-def confirm_schedule(match_id: int, body: ScheduleConfirm, db: Session = Depends(get_db)):
+def confirm_schedule(match_id: uuid.UUID, body: ScheduleConfirm, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     require_status(match, MatchStatus.SCHEDULED)
     require_team(match, body.team_id)
@@ -112,7 +118,7 @@ def confirm_schedule(match_id: int, body: ScheduleConfirm, db: Session = Depends
 
 
 @router.post("/matches/{match_id}/start", response_model=MatchOut, tags=["matches"], responses=CONFLICT)
-def start_match(match_id: int, db: Session = Depends(get_db)):
+def start_match(match_id: uuid.UUID, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     require_status(match, MatchStatus.READY)
     match.status = MatchStatus.IN_PROGRESS.value
@@ -122,7 +128,7 @@ def start_match(match_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/matches/{match_id}/results", response_model=MatchOut, tags=["results"], responses=CONFLICT)
-def report_result(match_id: int, body: ResultReport, db: Session = Depends(get_db)):
+def report_result(match_id: uuid.UUID, body: ResultReport, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     require_status(match, MatchStatus.IN_PROGRESS, MatchStatus.AWAITING_CONFIRMATION)
     require_team(match, body.team_id)
@@ -149,7 +155,7 @@ def report_result(match_id: int, body: ResultReport, db: Session = Depends(get_d
 
 
 @router.post("/matches/{match_id}/disputes", response_model=DisputeOut, status_code=201, tags=["disputes"], responses=CONFLICT)
-def create_dispute(match_id: int, body: DisputeCreate, db: Session = Depends(get_db)):
+def create_dispute(match_id: uuid.UUID, body: DisputeCreate, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     require_status(match, MatchStatus.IN_PROGRESS, MatchStatus.AWAITING_CONFIRMATION)
     require_team(match, body.team_id)
@@ -159,7 +165,7 @@ def create_dispute(match_id: int, body: DisputeCreate, db: Session = Depends(get
 
 
 @router.get("/matches/{match_id}/disputes", response_model=list[DisputeOut], tags=["disputes"], responses=NOT_FOUND)
-def list_disputes(match_id: int, db: Session = Depends(get_db)):
+def list_disputes(match_id: uuid.UUID, db: Session = Depends(get_db)):
     get_match(db, match_id)
     return db.scalars(select(Dispute).where(Dispute.match_id == match_id).order_by(Dispute.id)).all()
 
@@ -170,7 +176,7 @@ def list_disputes(match_id: int, db: Session = Depends(get_db)):
     tags=["disputes"],
     responses=CONFLICT,
 )
-def resolve_dispute(match_id: int, dispute_id: int, body: DisputeResolve, db: Session = Depends(get_db)):
+def resolve_dispute(match_id: uuid.UUID, dispute_id: int, body: DisputeResolve, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     dispute = db.get(Dispute, dispute_id)
     if dispute is None or dispute.match_id != match_id:
@@ -196,7 +202,7 @@ def resolve_dispute(match_id: int, dispute_id: int, body: DisputeResolve, db: Se
 
 
 @router.post("/matches/{match_id}/forfeit", response_model=MatchOut, tags=["results"], responses=CONFLICT)
-def forfeit_match(match_id: int, body: ForfeitRequest, db: Session = Depends(get_db)):
+def forfeit_match(match_id: uuid.UUID, body: ForfeitRequest, db: Session = Depends(get_db)):
     match = get_match(db, match_id)
     require_status(match, MatchStatus.SCHEDULED, MatchStatus.READY, MatchStatus.IN_PROGRESS)
     require_team(match, body.team_id)

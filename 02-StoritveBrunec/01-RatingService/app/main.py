@@ -1,3 +1,4 @@
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
 from .logic import active_season, apply_decay, default_rating, find_rating, process_match_completed
-from .models import EntityType, Rating, RatingHistory, Season, SeasonStatus, utcnow
+from .models import EntityType, Rating, RatingHistory, Season, SeasonStatus, normalize_game, utcnow
 from .seed import seed
 from .schemas import (
     DecayResult,
@@ -54,38 +55,39 @@ def match_completed(event: MatchCompletedEvent, db: Session = Depends(get_db)):
 
 
 
-def rating_or_default(db: Session, entity_type: EntityType, entity_id: int, game: str, season_id: int | None):
+def rating_or_default(db: Session, entity_type: EntityType, entity_id: uuid.UUID, game: str, season_id: int | None):
+    game = normalize_game(game)
     return find_rating(db, entity_type, entity_id, game, season_id) or default_rating(entity_type, entity_id, game, season_id)
 
 
 @router.get("/ratings", response_model=list[RatingOut], tags=["ratings"], responses={400: {"model": ErrorOut}})
 def team_ratings(
     game: str,
-    team_ids: str = Query(alias="teamIds", description="Comma separated team ids, e.g. 1,2,3"),
+    team_ids: str = Query(alias="teamIds", description="Comma separated team UUIDs"),
     season_id: int | None = None,
     db: Session = Depends(get_db),
 ):
     try:
-        ids = [int(value) for value in team_ids.split(",") if value.strip()]
+        ids = [uuid.UUID(value.strip()) for value in team_ids.split(",") if value.strip()]
     except ValueError:
-        raise HTTPException(status_code=400, detail="teamIds must be a comma separated list of integers")
+        raise HTTPException(status_code=400, detail="teamIds must be a comma separated list of UUIDs")
     return [rating_or_default(db, EntityType.TEAM, team_id, game, season_id) for team_id in ids]
 
 
 @router.get("/ratings/teams/{team_id}", response_model=RatingOut, tags=["ratings"])
-def team_rating(team_id: int, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
+def team_rating(team_id: uuid.UUID, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
     return rating_or_default(db, EntityType.TEAM, team_id, game, season_id)
 
 
 @router.get("/ratings/players/{player_id}", response_model=RatingOut, tags=["ratings"])
-def player_rating(player_id: int, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
+def player_rating(player_id: uuid.UUID, game: str, season_id: int | None = None, db: Session = Depends(get_db)):
     return rating_or_default(db, EntityType.PLAYER, player_id, game, season_id)
 
 
 @router.get("/ratings/{entity_type}/{entity_id}/history", response_model=list[RatingHistoryOut], tags=["ratings"])
 def rating_history(
     entity_type: EntityType,
-    entity_id: int,
+    entity_id: uuid.UUID,
     game: str | None = None,
     season_id: int | None = None,
     db: Session = Depends(get_db),
@@ -96,7 +98,7 @@ def rating_history(
         RatingHistory.season_id.is_(None) if season_id is None else RatingHistory.season_id == season_id,
     )
     if game is not None:
-        query = query.where(RatingHistory.game == game)
+        query = query.where(RatingHistory.game == normalize_game(game))
     return db.scalars(query.order_by(RatingHistory.created_at, RatingHistory.id)).all()
 
 
@@ -112,7 +114,7 @@ def leaderboard(
     query = (
         select(Rating)
         .where(
-            Rating.game == game,
+            Rating.game == normalize_game(game),
             Rating.entity_type == entity_type.value,
             Rating.season_id.is_(None) if season_id is None else Rating.season_id == season_id,
         )
@@ -140,7 +142,7 @@ def create_season(body: SeasonCreate, db: Session = Depends(get_db)):
 def list_seasons(game: str | None = None, status: SeasonStatus | None = None, db: Session = Depends(get_db)):
     query = select(Season).order_by(Season.id)
     if game is not None:
-        query = query.where(Season.game == game)
+        query = query.where(Season.game == normalize_game(game))
     if status is not None:
         query = query.where(Season.status == status.value)
     return db.scalars(query).all()

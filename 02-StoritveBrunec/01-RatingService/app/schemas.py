@@ -1,16 +1,16 @@
+import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .models import EntityType, SeasonStatus
+from .models import EntityType, SeasonStatus, normalize_game
 
 
 class RatingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     entity_type: EntityType
-    entity_id: int
-    entity_name: str | None
+    entity_id: uuid.UUID
     game: str
     season_id: int | None
     rating: int
@@ -26,18 +26,23 @@ class RatingHistoryOut(BaseModel):
 
     id: int
     entity_type: EntityType
-    entity_id: int
+    entity_id: uuid.UUID
     game: str
     season_id: int | None
     old_rating: int
     new_rating: int
-    match_id: int | None
+    match_id: uuid.UUID | None
     created_at: datetime
 
 
 class SeasonCreate(BaseModel):
     name: str = Field(min_length=1, examples=["Season 2"])
     game: str = Field(examples=["CS2"])
+
+    @field_validator("game")
+    @classmethod
+    def _normalize_game(cls, value: str) -> str:
+        return normalize_game(value)
 
 
 class SeasonOut(BaseModel):
@@ -57,24 +62,27 @@ class ErrorOut(BaseModel):
 
 class MatchCompletedEvent(BaseModel):
     event_id: str | None = None
-    match_id: int
-    tournament_id: int | None = None
+    match_id: uuid.UUID
+    tournament_id: uuid.UUID | None = None
     round: int | None = None
     game: str = Field(examples=["CS2"])
-    team_a_id: int
-    team_a_name: str | None = None
-    team_a_player_ids: list[int] | None = None
-    team_b_id: int
-    team_b_name: str | None = None
-    team_b_player_ids: list[int] | None = None
+    team_a_id: uuid.UUID
+    team_a_player_ids: list[uuid.UUID] | None = None
+    team_b_id: uuid.UUID
+    team_b_player_ids: list[uuid.UUID] | None = None
     score_a: int
     score_b: int
-    winner_team_id: int | None = None
+    winner_team_id: uuid.UUID | None = None
     completed_at: datetime
+
+    @field_validator("game")
+    @classmethod
+    def _normalize_game(cls, value: str) -> str:
+        return normalize_game(value)
 
 
 class EventAck(BaseModel):
-    match_id: int
+    match_id: uuid.UUID
     status: str = Field(examples=["processed", "ignored"])
 
 

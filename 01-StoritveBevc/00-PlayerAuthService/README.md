@@ -25,7 +25,7 @@ Načrtovane REST operacije:
 | DELETE | `/v1/players/{playerId}/game-accounts/{accountId}` | Odstrani povezavo z igralnim računom |
 | DELETE | `/v1/players/{playerId}` | Deaktivira ali odstrani igralca |
 
-OpenAPI dokumentacija bo na voljo v YAML obliki na `/v3/api-docs.yaml`, Swagger UI pa na `/swagger-ui.html`, ko bo dodana konfiguracija Springdoc.
+OpenAPI dokumentacija je na `/v3/api-docs` (YAML: `/v3/api-docs.yaml`), Swagger UI pa na `/swagger-ui/index.html`.
 
 ## Dogodki
 
@@ -47,13 +47,9 @@ OpenAPI dokumentacija bo na voljo v YAML obliki na `/v3/api-docs.yaml`, Swagger 
 
 ### Docker
 
-Ukaza zaženi iz mape Player & Auth Service:
+Storitvi Player & Auth in Team sta v skupni datoteki `01-StoritveBevc/docker-compose.yml`, ki jo vključi korenski `docker-compose.yml`.
 
-```bash
-docker build -t player-auth-service .
-docker run --rm --name player-auth-service --env-file .env.local -p 8080:8080 player-auth-service
-```
+1. V mapi storitve kopiraj `.env.example` v `.env` in vpiši povezavo do Supabase (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`). Datoteka `.env` je v `.gitignore` in se ne oddaja v repozitorij.
+2. Iz korena repozitorija zaženi celoten sistem z `docker compose up --build -d` ali samo to storitev z `docker compose up --build -d player-auth-service`.
 
-Datoteka `.env.local` mora vsebovati `DB_HOST`, `DB_USERNAME` in `DB_PASSWORD`. Je lokalna konfiguracija in se ne oddaja v repozitorij.
-
-Aplikacija posluša na `http://localhost:8080`. Za ustavitev kontejnerja pritisni `Ctrl+C`.
+Iz računalnika je storitev dosegljiva na `http://localhost:8082` (v kontejnerju posluša na 8080), Swagger UI na `http://localhost:8082/swagger-ui/index.html`.

@@ -1,10 +1,12 @@
+import uuid
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .models import Dispute, Match, MatchStatus, utcnow
 
 
-def get_match(db: Session, match_id: int) -> Match:
+def get_match(db: Session, match_id: uuid.UUID) -> Match:
     match = db.get(Match, match_id)
     if match is None:
         raise HTTPException(status_code=404, detail="Match not found")
@@ -19,7 +21,7 @@ def require_status(match: Match, *allowed: MatchStatus):
         )
 
 
-def require_team(match: Match, team_id: int):
+def require_team(match: Match, team_id: uuid.UUID):
     if team_id not in (match.team_a_id, match.team_b_id):
         raise HTTPException(status_code=400, detail="Team does not play in this match")
 
@@ -37,7 +39,7 @@ def complete_match(match: Match, score_a: int, score_b: int):
     match.completed_at = utcnow()
 
 
-def open_dispute(db: Session, match: Match, team_id: int, reason: str, evidence_url: str | None = None) -> Dispute:
+def open_dispute(db: Session, match: Match, team_id: uuid.UUID, reason: str, evidence_url: str | None = None) -> Dispute:
     dispute = Dispute(match_id=match.id, opened_by_team_id=team_id, reason=reason, evidence_url=evidence_url)
     db.add(dispute)
     match.status = MatchStatus.DISPUTED.value

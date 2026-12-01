@@ -29,7 +29,7 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
     }
 
     /// <summary>
-    /// Prijavi ekipo na turnir v stanju REGISTRATION. Ekipa mora obstajati in igrati isto igro (Team Service);
+    /// Prijavi ekipo (UUID) na turnir v stanju REGISTRATION. Ekipa mora obstajati in igrati isto igro (Team Service);
     /// če Team Service ni dosegljiv, vrne 503.
     /// </summary>
     [HttpPost]
@@ -70,11 +70,10 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
 
         if (team is null)
             return Unprocessable($"Ekipa {request.TeamId} ne obstaja.");
-        if (!string.Equals(team.Game, tournament.Game, StringComparison.OrdinalIgnoreCase))
-            return Unprocessable($"Ekipa igra {team.Game}, turnir pa {tournament.Game}.");
+        if (Games.Normalize(team.Game) != tournament.Game)
+            return Unprocessable($"Ekipa igra {Games.Normalize(team.Game)}, turnir pa {tournament.Game}.");
 
-        // Ime ekipe shranimo, da seznam prijav deluje tudi brez Team Service.
-        var registration = new Registration { TournamentId = tournamentId, TeamId = request.TeamId, TeamName = team.Name };
+        var registration = new Registration { TournamentId = tournamentId, TeamId = request.TeamId };
         db.Registrations.Add(registration);
         await db.SaveChangesAsync(ct);
 
@@ -82,11 +81,11 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
     }
 
     /// <summary>Odjavi ekipo s turnirja; dovoljeno samo v stanju REGISTRATION.</summary>
-    [HttpDelete("{teamId}")]
+    [HttpDelete("{teamId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Unregister(Guid tournamentId, string teamId)
+    public async Task<IActionResult> Unregister(Guid tournamentId, Guid teamId)
     {
         var tournament = await db.Tournaments.FindAsync(tournamentId);
         if (tournament is null) return TournamentNotFound(tournamentId);

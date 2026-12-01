@@ -12,7 +12,7 @@ public static class BracketGenerator
     /// Razvrsti prijave in jim nastavi Seed (1 = najboljši). Z ratingi: od najvišjega navzdol,
     /// pri enakem ratingu naključno. Brez ratingov (null): v celoti naključno.
     /// </summary>
-    public static List<Registration> Seed(IEnumerable<Registration> registrations, Dictionary<string, double>? ratings)
+    public static List<Registration> Seed(IEnumerable<Registration> registrations, Dictionary<Guid, double>? ratings)
     {
         var ordered = ratings is null
             ? registrations.OrderBy(_ => Random.Shared.Next())
@@ -29,7 +29,7 @@ public static class BracketGenerator
     /// Ustvari 1. krog single elimination za ekipe, urejene po seedu. Velikost bracketa je naslednja
     /// potenca 2; manjkajoča mesta so bye, ki jih dobijo najboljši seedi (TeamB = null, TeamA napreduje).
     /// </summary>
-    public static List<BracketMatch> FirstRound(Guid tournamentId, IReadOnlyList<string> seededTeamIds)
+    public static List<BracketMatch> FirstRound(Guid tournamentId, IReadOnlyList<Guid> seededTeamIds)
     {
         var size = 1;
         while (size < seededTeamIds.Count) size *= 2;
@@ -44,7 +44,7 @@ public static class BracketGenerator
         for (var i = 0; i < size; i += 2)
         {
             var teamA = seededTeamIds[order[i] - 1]; // boljši seed v paru vedno obstaja
-            var teamB = order[i + 1] <= seededTeamIds.Count ? seededTeamIds[order[i + 1] - 1] : null;
+            Guid? teamB = order[i + 1] <= seededTeamIds.Count ? seededTeamIds[order[i + 1] - 1] : null;
 
             matches.Add(new BracketMatch
             {

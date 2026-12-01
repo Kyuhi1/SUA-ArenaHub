@@ -1,6 +1,7 @@
 services:
   match-db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: match
       POSTGRES_USER: ${MATCH_DB_USER:-match}
@@ -20,6 +21,7 @@ services:
 
   match-service:
     build: ./00-MatchService
+    restart: unless-stopped
     environment:
       DB_HOST: match-db
       DB_NAME: match
@@ -43,6 +45,7 @@ services:
 
   rating-db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: rating
       POSTGRES_USER: ${RATING_DB_USER:-rating}
@@ -62,6 +65,7 @@ services:
 
   rating-service:
     build: ./01-RatingService
+    restart: unless-stopped
     environment:
       DB_HOST: rating-db
       DB_NAME: rating

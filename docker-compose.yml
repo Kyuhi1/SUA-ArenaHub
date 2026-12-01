@@ -1,4 +1,4 @@
 include:
-  # - 01-StoritveBevc/docker-compose.yml   # Player&AuthService, TeamService
+  - 01-StoritveBevc/docker-compose.yml     # Player&AuthService, TeamService
   - 02-StoritveBrunec/docker-compose.yml   # MatchService, RatingService
   - 03-StoritveKuhar/docker-compose.yml    # TournamentService, GatewayService - WIP, Frontend - WIP

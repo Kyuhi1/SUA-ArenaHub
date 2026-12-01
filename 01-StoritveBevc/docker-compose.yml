@@ -1,0 +1,34 @@
+# Storitve Patrika Bevca. Podatki so v Supabase (PostgreSQL v oblaku), zato lokalne baze ni.
+# Povezava do baze je v .env posamezne storitve (DB_HOST, DB_USERNAME, DB_PASSWORD) – predloga je .env.example.
+services:
+  player-auth-service:
+    build: ./00-PlayerAuthService
+    restart: unless-stopped
+    env_file: ./00-PlayerAuthService/.env
+    ports:
+      - "8082:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/v3/api-docs > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M }
+
+  team-service:
+    build: ./01-TeamService
+    restart: unless-stopped
+    env_file: ./01-TeamService/.env
+    environment:
+      SERVICES_PLAYER_AUTH_BASE_URL: http://player-auth-service:8080
+    ports:
+      - "8083:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/v3/api-docs > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M }

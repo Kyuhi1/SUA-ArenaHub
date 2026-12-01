@@ -1,4 +1,5 @@
 import os
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -8,52 +9,36 @@ from .logic import process_match_completed
 from .models import EntityType, Rating, Season, SeasonStatus
 from .schemas import MatchCompletedEvent
 
-CS2, LOL, RL = "CS2", "League of Legends", "Rocket League"
+# Skupni testni ID-ji ekipe ArenaHub (tabela v korenskem README): berljivi UUID-ji po vrstah.
+# Rating Service hrani samo ID-je ekip in igralcev – imena so v storitvah, ki so jih lastnice.
+CS2, LOL, RL = "CS2", "LEAGUE OF LEGENDS", "ROCKET LEAGUE"
+ROSTER_SIZE = {CS2: 5, LOL: 5, RL: 3}
 
+# ekipa → (igra, rating, odigrane tekme, dni od zadnje tekme)
 TEAMS = {
-    1: ("Natus Vincere", CS2, 1330, 24, 5),
-    2: ("FaZe Clan", CS2, 1290, 22, 5),
-    3: ("Team Vitality", CS2, 1380, 26, 4),
-    4: ("G2 Esports", CS2, 1310, 21, 4),
-    5: ("MOUZ", CS2, 1240, 15, 12),
-    6: ("Team Spirit", CS2, 1280, 12, 12),
-    7: ("Astralis", CS2, 1150, 18, 45),
-    8: ("Heroic", CS2, 1120, 8, 40),
-    9: ("T1", LOL, 1400, 14, 10),
-    10: ("Gen.G", LOL, 1370, 12, 10),
-    11: ("Fnatic", LOL, 1180, 9, 9),
-    12: ("G2 Esports LoL", LOL, 1220, 11, 9),
-    13: ("Team Liquid", LOL, 1090, 6, 50),
-    14: ("Cloud9", LOL, 1060, 4, 35),
-    15: ("Team BDS", RL, 1250, 10, 2),
-    16: ("Karmine Corp", RL, 1260, 9, 2),
-    17: ("Gentle Mates", RL, 1110, 5, 38),
-    18: ("Complexity", RL, 980, 3, 57),
-}
-
-PLAYERS = {
-    1: ["s1mple", "b1t", "jL", "Aleksib", "iM"],
-    2: ["karrigan", "rain", "broky", "ropz", "frozen"],
-    3: ["apEX", "ZywOo", "flameZ", "mezii", "Spinx"],
-    4: ["NiKo", "m0NESY", "huNter-", "Snax", "malbsMd"],
-    5: ["torzsi", "xertioN", "Jimpphat", "siuhy", "Brollan"],
-    6: ["chopper", "donk", "sh1ro", "magixx", "zont1x"],
-    7: ["device", "Staehr", "stavn", "jabbi", "br0"],
-    8: ["TeSeS", "sjuush", "nicoodoz", "kyxsan", "NertZ"],
-    9: ["Faker", "Zeus", "Oner", "Gumayusi", "Keria"],
-    10: ["Kiin", "Canyon", "Chovy", "Peyz", "Lehends"],
-    11: ["Oscarinin", "Razork", "Humanoid", "Noah", "Jun"],
-    12: ["BrokenBlade", "Yike", "Caps", "Hans Sama", "Mikyx"],
-    13: ["Impact", "UmTi", "APA", "Yeon", "CoreJJ"],
-    14: ["Fudge", "Blaber", "Jojopyun", "Berserker", "Vulcan"],
-    15: ["M0nkey M00n", "ExoTiiK", "Seikoo"],
-    16: ["Vatira", "Atow", "dralii"],
-    17: ["Rise", "Radosin", "juicy"],
-    18: ["Atomic", "Daniel", "Torment"],
+    1: (CS2, 1330, 24, 5),
+    2: (CS2, 1290, 22, 5),
+    3: (CS2, 1380, 26, 4),
+    4: (CS2, 1310, 21, 4),
+    5: (CS2, 1240, 15, 12),
+    6: (CS2, 1280, 12, 12),
+    7: (CS2, 1150, 18, 45),
+    8: (CS2, 1120, 8, 40),
+    9: (LOL, 1400, 14, 10),
+    10: (LOL, 1370, 12, 10),
+    11: (LOL, 1180, 9, 9),
+    12: (LOL, 1220, 11, 9),
+    13: (LOL, 1090, 6, 50),
+    14: (LOL, 1060, 4, 35),
+    15: (RL, 1250, 10, 2),
+    16: (RL, 1260, 9, 2),
+    17: (RL, 1110, 5, 38),
+    18: (RL, 980, 3, 57),
 }
 
 PLAYER_OFFSETS = [35, 15, 0, -10, -25]
 
+# (tekma, turnir, igra, ekipa A, ekipa B, rezultat A, rezultat B, dni nazaj)
 COMPLETED_MATCHES = [
     (9, 2, LOL, 9, 10, 2, 1, 10),
     (10, 2, LOL, 11, 12, 0, 1, 9),
@@ -63,17 +48,32 @@ COMPLETED_MATCHES = [
 ]
 
 
-def player_ids(team_id: int) -> list[int]:
-    first = (team_id - 1) * 5 + 1
-    return list(range(first, first + len(PLAYERS[team_id])))
+def team_id(number: int) -> uuid.UUID:
+    return uuid.UUID(f"a0000000-0000-4000-8000-{number:012d}")
 
 
-def rating_row(entity_type, entity_id, name, game, season_id, rating, games, last_played_at):
+def player_id(number: int) -> uuid.UUID:
+    return uuid.UUID(f"b0000000-0000-4000-8000-{number:012d}")
+
+
+def tournament_id(number: int) -> uuid.UUID:
+    return uuid.UUID(f"c0000000-0000-4000-8000-{number:012d}")
+
+
+def match_id(number: int) -> uuid.UUID:
+    return uuid.UUID(f"d0000000-0000-4000-8000-{number:012d}")
+
+
+def player_ids(team: int) -> list[uuid.UUID]:
+    first = (team - 1) * 5 + 1
+    return [player_id(n) for n in range(first, first + ROSTER_SIZE[TEAMS[team][0]])]
+
+
+def rating_row(entity_type, entity_id, game, season_id, rating, games, last_played_at):
     wins = games // 2 + (1 if rating > 1200 else 0) if games else 0
     return Rating(
         entity_type=entity_type.value,
         entity_id=entity_id,
-        entity_name=name,
         game=game,
         season_id=season_id,
         rating=rating,
@@ -86,15 +86,15 @@ def rating_row(entity_type, entity_id, name, game, season_id, rating, games, las
 
 def rows_for_scope(season_id, scale, games_of, last_played_of, game_filter=None):
     rows = []
-    for team_id, (name, game, rating, games, days) in TEAMS.items():
+    for team, (game, rating, games, days) in TEAMS.items():
         if game_filter and game != game_filter:
             continue
         team_rating = 1000 + round((rating - 1000) * scale)
-        rows.append(rating_row(EntityType.TEAM, team_id, name, game, season_id, team_rating, games_of(games, team_id), last_played_of(days)))
-        for index, (player_id, nick) in enumerate(zip(player_ids(team_id), PLAYERS[team_id])):
+        rows.append(rating_row(EntityType.TEAM, team_id(team), game, season_id, team_rating, games_of(games, team), last_played_of(days)))
+        for index, player in enumerate(player_ids(team)):
             rows.append(rating_row(
-                EntityType.PLAYER, player_id, nick, game, season_id,
-                team_rating + PLAYER_OFFSETS[index], games_of(games, team_id + index), last_played_of(days),
+                EntityType.PLAYER, player, game, season_id,
+                team_rating + PLAYER_OFFSETS[index], games_of(games, team + index), last_played_of(days),
             ))
     return rows
 
@@ -124,20 +124,18 @@ def seed():
                 season.id, 0.5, lambda g, i: min(g, 3 + i % 4), lambda d: now - timedelta(days=d), game,
             ))
         db.commit()
-        for match_id, tournament_id, game, team_a, team_b, score_a, score_b, days in COMPLETED_MATCHES:
+        for match, tournament, game, team_a, team_b, score_a, score_b, days in COMPLETED_MATCHES:
             process_match_completed(db, MatchCompletedEvent(
-                match_id=match_id,
-                tournament_id=tournament_id,
+                match_id=match_id(match),
+                tournament_id=tournament_id(tournament),
                 round=1,
                 game=game,
-                team_a_id=team_a,
-                team_a_name=TEAMS[team_a][0],
+                team_a_id=team_id(team_a),
                 team_a_player_ids=player_ids(team_a),
-                team_b_id=team_b,
-                team_b_name=TEAMS[team_b][0],
+                team_b_id=team_id(team_b),
                 team_b_player_ids=player_ids(team_b),
                 score_a=score_a,
                 score_b=score_b,
-                winner_team_id=team_a if score_a > score_b else team_b,
+                winner_team_id=team_id(team_a if score_a > score_b else team_b),
                 completed_at=now - timedelta(days=days),
             ))
