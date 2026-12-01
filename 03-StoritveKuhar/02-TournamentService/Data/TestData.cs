@@ -15,12 +15,6 @@ public static class TestData
         db.Set<Tournament>().AddRange(
             new Tournament
             {
-                Name = "FERI CS2 Cup", Game = "CS2",
-                MinTeams = 2, MaxTeams = 8, RegistrationDeadline = deadline,
-                Status = TournamentStatus.REGISTRATION
-            },
-            new Tournament
-            {
                 Name = "Rocket League Winter LAN", Game = "RocketLeague",
                 MinTeams = 4, MaxTeams = 16, RegistrationDeadline = deadline.AddDays(7)
             },

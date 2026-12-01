@@ -8,6 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();   // vse napake v obliki RFC 9457
 builder.Services.AddOpenApi();          // pogodba: /openapi/v1.json
+
+// Klient ekipe
 builder.Services.AddHttpClient<TeamClient>(c =>
 {
     c.BaseAddress = new Uri(builder.Configuration["Services:Team"]!);
@@ -15,6 +17,12 @@ builder.Services.AddHttpClient<TeamClient>(c =>
 });
 builder.Services.AddHealthChecks().AddDbContextCheck<TournamentDb>();
 
+// Ocenjevanje
+builder.Services.AddHttpClient<RatingClient>(c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration["Services:Rating"]!);
+    c.Timeout = TimeSpan.FromSeconds(2);
+});
 
 var seedTestData = builder.Configuration.GetValue<bool>("SeedTestData");
 

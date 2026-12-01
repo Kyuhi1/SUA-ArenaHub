@@ -86,3 +86,11 @@ Content-Type: application/json
 
 ### odjavi T3 → 204 (drugič → 404)
 DELETE {{host}}/v1/tournaments/{{id}}/registrations/T3
+
+### --- START IN BRACKET (@id = "FERI CS2 Cup") ---
+
+### začni turnir → 200 + tekme (drugič → 409)
+POST {{host}}/v1/tournaments/{{id}}/start
+
+### bracket
+GET {{host}}/v1/tournaments/{{id}}/bracket

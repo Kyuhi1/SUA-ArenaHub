@@ -21,9 +21,10 @@ services:
   tournament-service:
     build: ./02-TournamentService
     environment:
-      ConnectionStrings__TournamentDb: Host=tournament-db;Database=tournament;Username=${TOURNAMENT_DB_USER:-tournament};Password=${TOURNAMENT_DB_PASSWORD:-tournament}
+      ConnectionStrings__TournamentDb: Host=tournament-db;Database=tournament;Username=${TOURNAMENT_DB_USER:-tournament};Password=${TOURNAMENT_DB_PASSWORD:-tournament};Gss Encryption Mode=Disable
       SeedTestData: "true"
       Services__Team: http://team-service:8080/
+      Services__Rating: http://rating-service:8080/
     ports:
       - "8081:8080"
     depends_on:
