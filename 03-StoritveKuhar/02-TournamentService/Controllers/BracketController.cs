@@ -8,14 +8,18 @@ using TournamentService.Services;
 
 namespace TournamentService.Controllers;
 
+/// <summary>Start turnirja (seeding prek Rating Service) in pregled bracketa.</summary>
 [ApiController]
 [Route("v1/tournaments/{tournamentId:guid}")]
 [Produces("application/json")]
 public class BracketController(TournamentDb db, RatingClient ratings, ILogger<BracketController> logger)
     : ApiControllerBase
 {
+    /// <summary>
+    /// Začne turnir: razvrsti ekipe po ratingu (če Rating Service ni dosegljiv, naključno),
+    /// ustvari 1. krog bracketa in turnir prestavi v IN_PROGRESS.
+    /// </summary>
     [HttpPost("start")]
-    [EndpointSummary("Začni turnir: seeding po ratingu (ob izpadu Rating Service naključno) in 1. krog bracketa")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<List<BracketMatchResponse>>> Start(Guid tournamentId, CancellationToken ct)
@@ -28,6 +32,7 @@ public class BracketController(TournamentDb db, RatingClient ratings, ILogger<Br
         if (tournament.Registrations.Count < tournament.MinTeams)
             return StateConflict($"Prijavljenih je {tournament.Registrations.Count} ekip, potrebnih je vsaj {tournament.MinTeams}.");
 
+        // Načrtovana degradacija: brez ratingov turnir vseeno začne z naključnim seedingom.
         Dictionary<string, double>? teamRatings = null;
         try
         {
@@ -35,24 +40,24 @@ public class BracketController(TournamentDb db, RatingClient ratings, ILogger<Br
         }
         catch (ServiceUnavailableException e)
         {
-            // načrtovana degradacija: turnir vseeno začne
             logger.LogWarning(e, "Rating Service ni dosegljiv; turnir {TournamentId} dobi naključni seeding", tournamentId);
         }
 
         var seeded = BracketGenerator.Seed(tournament.Registrations, teamRatings);
         var matches = BracketGenerator.FirstRound(tournament.Id, seeded.Select(r => r.TeamId).ToList());
 
+        // Seedi, tekme in novo stanje se shranijo v eni transakciji.
         db.BracketMatches.AddRange(matches);
         tournament.Status = TournamentStatus.IN_PROGRESS;
-        await db.SaveChangesAsync(ct); // seedi, tekme in stanje v eni transakciji
+        await db.SaveChangesAsync(ct);
 
         logger.LogInformation("Turnir {TournamentId} začet: {Teams} ekip, seeding {Seeding}",
             tournamentId, seeded.Count, teamRatings is null ? "naključni" : "po ratingu");
         return matches.Select(m => m.ToResponse()).ToList();
     }
 
+    /// <summary>Tekme bracketa po krogih in mestih; prazen seznam, dokler turnir ni začet.</summary>
     [HttpGet("bracket")]
-    [EndpointSummary("Tekme bracketa (prazno, dokler turnir ni začet)")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<List<BracketMatchResponse>>> GetBracket(Guid tournamentId)
     {

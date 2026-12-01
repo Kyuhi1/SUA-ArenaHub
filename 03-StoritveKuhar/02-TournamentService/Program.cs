@@ -1,49 +1,50 @@
-using Scalar.AspNetCore;
 using Microsoft.EntityFrameworkCore;
-using TournamentService.Data;
+using Scalar.AspNetCore;
 using TournamentService.Clients;
+using TournamentService.Data;
 
+// Tournament Service – upravlja turnirje, prijave ekip in bracket (REST + PostgreSQL).
 var builder = WebApplication.CreateBuilder(args);
 
+// API: controllerji, napake v obliki ProblemDetails (RFC 9457) in pogodba OpenAPI.
 builder.Services.AddControllers();
-builder.Services.AddProblemDetails();   // vse napake v obliki RFC 9457
-builder.Services.AddOpenApi();          // pogodba: /openapi/v1.json
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
 
-// Klient ekipe
-builder.Services.AddHttpClient<TeamClient>(c =>
-{
-    c.BaseAddress = new Uri(builder.Configuration["Services:Team"]!);
-    c.Timeout = TimeSpan.FromSeconds(2); // dogovor: vsak sinhroni klic ima časovno omejitev
-});
-builder.Services.AddHealthChecks().AddDbContextCheck<TournamentDb>();
-
-// Ocenjevanje
-builder.Services.AddHttpClient<RatingClient>(c =>
-{
-    c.BaseAddress = new Uri(builder.Configuration["Services:Rating"]!);
-    c.Timeout = TimeSpan.FromSeconds(2);
-});
-
+// Podatki: PostgreSQL prek EF Core; testni podatki samo, če je vklopljen SeedTestData.
 var seedTestData = builder.Configuration.GetValue<bool>("SeedTestData");
-
 builder.Services.AddDbContext<TournamentDb>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("TournamentDb"))
     .UseSeeding((db, _) => { if (seedTestData) TestData.Seed(db); }));
+builder.Services.AddHealthChecks().AddDbContextCheck<TournamentDb>();
+
+// Storitve drugih članov ekipe.
+AddServiceClient<TeamClient>("Team");
+AddServiceClient<RatingClient>("Rating");
 
 var app = builder.Build();
 
-// ustvari tabele, če še ne obstajajo (brez migracij – shema še ni stabilna)
+// Ob zagonu ustvari tabele, če še ne obstajajo (brez migracij, dokler shema ni stabilna).
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<TournamentDb>().Database.EnsureCreated();
 }
 
-app.UseExceptionHandler();   // nepričakovana izjema → 500 ProblemDetails (brez stack trace)
-app.UseStatusCodePages();    // prazen 404/405 ... → ProblemDetails
+app.UseExceptionHandler();   // nepričakovana izjema → 500 brez internih podrobnosti
+app.UseStatusCodePages();    // prazni odgovori 4xx/5xx → ProblemDetails
 
-app.MapOpenApi();
-app.MapScalarApiReference(); // UI: /scalar
+app.MapOpenApi();            // pogodba: /openapi/v1.json
+app.MapScalarApiReference(); // dokumentacija: /scalar
 app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
+
+// Registrira typed HttpClient za storitev drugega člana: naslov iz nastavitve Services:{name},
+// časovna omejitev 2 s (dogovor ekipe: vsak sinhroni klic ima omejitev).
+void AddServiceClient<TClient>(string name) where TClient : class =>
+    builder.Services.AddHttpClient<TClient>(client =>
+    {
+        client.BaseAddress = new Uri(builder.Configuration[$"Services:{name}"]!);
+        client.Timeout = TimeSpan.FromSeconds(2);
+    });

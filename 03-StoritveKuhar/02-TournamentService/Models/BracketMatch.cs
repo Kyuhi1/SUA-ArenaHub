@@ -1,5 +1,6 @@
 namespace TournamentService.Models;
 
+/// <summary>Tekma v bracketu, določena s krogom in mestom; TeamBId = null pomeni bye.</summary>
 public class BracketMatch
 {
     public Guid TournamentId { get; set; }

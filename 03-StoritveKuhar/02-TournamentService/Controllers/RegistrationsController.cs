@@ -7,14 +7,15 @@ using TournamentService.Models;
 
 namespace TournamentService.Controllers;
 
+/// <summary>Prijave ekip na turnir; ekipo ob prijavi preveri Team Service.</summary>
 [ApiController]
 [Route("v1/tournaments/{tournamentId:guid}/registrations")]
 [Produces("application/json")]
 public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<RegistrationsController> logger)
     : ApiControllerBase
 {
+    /// <summary>Prijavljene ekipe turnirja v vrstnem redu prijave.</summary>
     [HttpGet]
-    [EndpointSummary("Prijavljene ekipe turnirja")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<List<RegistrationResponse>>> GetAll(Guid tournamentId)
     {
@@ -27,8 +28,11 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
         return registrations.Select(r => r.ToResponse()).ToList();
     }
 
+    /// <summary>
+    /// Prijavi ekipo na turnir v stanju REGISTRATION. Ekipa mora obstajati in igrati isto igro (Team Service);
+    /// če Team Service ni dosegljiv, vrne 503.
+    /// </summary>
     [HttpPost]
-    [EndpointSummary("Prijavi ekipo (preveri jo pri Team Service)")]
     [ProducesResponseType<RegistrationResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -42,7 +46,7 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
             .FirstOrDefaultAsync(t => t.Id == tournamentId, ct);
         if (tournament is null) return TournamentNotFound(tournamentId);
 
-        // najprej lokalna pravila – brez nepotrebnega klica druge storitve
+        // Najprej lokalna pravila, da Team Service ne kličemo po nepotrebnem.
         if (tournament.Status != TournamentStatus.REGISTRATION)
             return StateConflict("Prijave so mogoče samo v stanju REGISTRATION.");
         if (tournament.RegistrationDeadline <= DateTimeOffset.UtcNow)
@@ -69,6 +73,7 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
         if (!string.Equals(team.Game, tournament.Game, StringComparison.OrdinalIgnoreCase))
             return Unprocessable($"Ekipa igra {team.Game}, turnir pa {tournament.Game}.");
 
+        // Ime ekipe shranimo, da seznam prijav deluje tudi brez Team Service.
         var registration = new Registration { TournamentId = tournamentId, TeamId = request.TeamId, TeamName = team.Name };
         db.Registrations.Add(registration);
         await db.SaveChangesAsync(ct);
@@ -76,8 +81,8 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
         return CreatedAtAction(nameof(GetAll), new { tournamentId }, registration.ToResponse());
     }
 
+    /// <summary>Odjavi ekipo s turnirja; dovoljeno samo v stanju REGISTRATION.</summary>
     [HttpDelete("{teamId}")]
-    [EndpointSummary("Odjavi ekipo (samo v stanju REGISTRATION)")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

@@ -2,32 +2,40 @@ using TournamentService.Models;
 
 namespace TournamentService.Services;
 
-// Čista logika seedinga in bracketa (brez baze in HTTP) – enostavno za testiranje.
+/// <summary>Seeding in generiranje bracketa – čista logika brez baze in HTTP.</summary>
 public static class BracketGenerator
 {
-    public const double DefaultRating = 1000;
+    // Rating ekipe, ki je Rating Service ne pozna (nova ekipa).
+    private const double DefaultRating = 1000;
 
-    // ratings == null → naključni seeding (Rating Service ni dosegljiv)
+    /// <summary>
+    /// Razvrsti prijave in jim nastavi Seed (1 = najboljši). Z ratingi: od najvišjega navzdol,
+    /// pri enakem ratingu naključno. Brez ratingov (null): v celoti naključno.
+    /// </summary>
     public static List<Registration> Seed(IEnumerable<Registration> registrations, Dictionary<string, double>? ratings)
     {
         var ordered = ratings is null
             ? registrations.OrderBy(_ => Random.Shared.Next())
             : registrations
                 .OrderByDescending(r => ratings.GetValueOrDefault(r.TeamId, DefaultRating))
-                .ThenBy(_ => Random.Shared.Next()); // enak rating → naključni vrstni red
+                .ThenBy(_ => Random.Shared.Next());
 
         var seeded = ordered.ToList();
         for (var i = 0; i < seeded.Count; i++) seeded[i].Seed = i + 1;
         return seeded;
     }
 
-    // 1. krog single elimination; najboljši seedi dobijo bye (nasprotnik null, takoj napredujejo).
+    /// <summary>
+    /// Ustvari 1. krog single elimination za ekipe, urejene po seedu. Velikost bracketa je naslednja
+    /// potenca 2; manjkajoča mesta so bye, ki jih dobijo najboljši seedi (TeamB = null, TeamA napreduje).
+    /// </summary>
     public static List<BracketMatch> FirstRound(Guid tournamentId, IReadOnlyList<string> seededTeamIds)
     {
         var size = 1;
-        while (size < seededTeamIds.Count) size *= 2; // naslednja potenca 2
+        while (size < seededTeamIds.Count) size *= 2;
 
-        // standardni vrstni red seedov: [1] → [1,2] → [1,4,2,3] → [1,8,4,5,2,7,3,6]
+        // Standardni razpored seedov, v vsakem paru je vsota seedov size + 1:
+        // [1] → [1,2] → [1,4,2,3] → [1,8,4,5,2,7,3,6]; najboljša dva se lahko srečata šele v finalu.
         var order = new List<int> { 1 };
         while (order.Count < size)
             order = order.SelectMany(s => new[] { s, order.Count * 2 + 1 - s }).ToList();

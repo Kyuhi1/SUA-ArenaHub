@@ -2,8 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace TournamentService.Models;
 
-// Imena v UPPER_SNAKE_CASE: enaka v JSON, query parametrih (?status=IN_PROGRESS) in bazi,
-// skladno z dokumentacijo ekipe (Java/Python storitve uporabljajo enak zapis).
+/// <summary>
+/// Stanje turnirja. Imena so v UPPER_SNAKE_CASE, ker se enako zapišejo v JSON, query parametrih
+/// (?status=IN_PROGRESS) in bazi – skladno z dogovorom ekipe.
+/// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<TournamentStatus>))]
 public enum TournamentStatus
 {

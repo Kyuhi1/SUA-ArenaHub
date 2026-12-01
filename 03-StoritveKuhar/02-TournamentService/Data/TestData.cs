@@ -3,27 +3,20 @@ using TournamentService.Models;
 
 namespace TournamentService.Data;
 
-// Testni podatki za razvoj in predstavitev; vklopi jih nastavitev SeedTestData.
+/// <summary>Testni podatki za razvoj in predstavitev; vklopi jih nastavitev SeedTestData.</summary>
 public static class TestData
 {
+    /// <summary>
+    /// V prazno bazo vstavi tri turnirje v različnih stanjih. FERI CS2 Cup ima že prijavljeni
+    /// ekipi T1 in T2 (ID-ja iz WireMock nadomestka), zato ga je mogoče takoj začeti.
+    /// </summary>
     public static void Seed(DbContext db)
     {
-        if (db.Set<Tournament>().Any()) return; // samo v prazno bazo
+        if (db.Set<Tournament>().Any()) return;
 
         var deadline = DateTimeOffset.UtcNow.AddDays(14);
 
         db.Set<Tournament>().AddRange(
-            new Tournament
-            {
-                Name = "Rocket League Winter LAN", Game = "RocketLeague",
-                MinTeams = 4, MaxTeams = 16, RegistrationDeadline = deadline.AddDays(7)
-            },
-            new Tournament
-            {
-                Name = "LoL študentska liga", Game = "LoL",
-                MinTeams = 4, MaxTeams = 8, RegistrationDeadline = deadline,
-                Status = TournamentStatus.CANCELLED
-            },
             new Tournament
             {
                 Name = "FERI CS2 Cup", Game = "CS2",
@@ -34,8 +27,18 @@ public static class TestData
                     new Registration { TeamId = "T1", TeamName = "Ljubljana Lions" },
                     new Registration { TeamId = "T2", TeamName = "Maribor Mavericks" }
                 ]
-            }
-        );
+            },
+            new Tournament
+            {
+                Name = "Rocket League Winter LAN", Game = "RocketLeague",
+                MinTeams = 4, MaxTeams = 16, RegistrationDeadline = deadline.AddDays(7)
+            },
+            new Tournament
+            {
+                Name = "LoL študentska liga", Game = "LoL",
+                MinTeams = 4, MaxTeams = 8, RegistrationDeadline = deadline,
+                Status = TournamentStatus.CANCELLED
+            });
 
         db.SaveChanges();
     }

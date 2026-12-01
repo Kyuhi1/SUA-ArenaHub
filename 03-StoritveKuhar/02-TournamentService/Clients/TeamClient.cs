@@ -3,13 +3,16 @@ using System.Text.Json;
 
 namespace TournamentService.Clients;
 
-// Pogodba Team Service (dogovor z ekipo): GET /v1/teams/{teamId}/roster
-public record TeamRoster(string TeamId, string Name, string Game, List<TeamMember> Members);
-public record TeamMember(string PlayerId, string Role);
+/// <summary>Del odgovora Team Service, ki ga potrebujemo; ostala polja se prezrejo.</summary>
+public record TeamRoster(string TeamId, string Name, string Game);
 
+/// <summary>Klient za Team Service (Patrik Bevc), pogodba: GET /v1/teams/{teamId}/roster.</summary>
 public class TeamClient(HttpClient http)
 {
-    // null = ekipa ne obstaja (404); izpad storitve = ServiceUnavailableException
+    /// <summary>
+    /// Vrne podatke ekipe ali null, če ekipa ne obstaja (404).
+    /// Ob izpadu storitve vrže <see cref="ServiceUnavailableException"/>.
+    /// </summary>
     public async Task<TeamRoster?> GetRoster(string teamId, CancellationToken ct)
     {
         try
@@ -20,7 +23,9 @@ public class TeamClient(HttpClient http)
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<TeamRoster>(ct);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        // če je zahtevo prekinil naš odjemalec, to ni izpad Team Service
+        catch (Exception e) when (!ct.IsCancellationRequested
+                                  && e is HttpRequestException or TaskCanceledException or JsonException)
         {
             throw new ServiceUnavailableException("Team Service", e);
         }

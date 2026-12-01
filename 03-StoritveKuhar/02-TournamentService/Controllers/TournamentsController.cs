@@ -6,20 +6,21 @@ using TournamentService.Models;
 
 namespace TournamentService.Controllers;
 
+/// <summary>Turnirji: pregled, ustvarjanje, urejanje, prehodi stanj in brisanje.</summary>
 [ApiController]
 [Route("v1/tournaments")]
 [Produces("application/json")]
 public class TournamentsController(TournamentDb db) : ApiControllerBase
 {
-    // dovoljeni ročni prehodi; IN_PROGRESS nastavi start, FINISHED dogodki
+    // Dovoljeni ročni prehodi stanj; IN_PROGRESS nastavi start, FINISHED bodo nastavili dogodki.
     private static readonly Dictionary<TournamentStatus, TournamentStatus[]> AllowedTransitions = new()
     {
         [TournamentStatus.DRAFT] = [TournamentStatus.REGISTRATION, TournamentStatus.CANCELLED],
         [TournamentStatus.REGISTRATION] = [TournamentStatus.CANCELLED],
     };
 
+    /// <summary>Seznam turnirjev, po želji filtriran po stanju in igri (najnovejši prvi).</summary>
     [HttpGet]
-    [EndpointSummary("Seznam turnirjev, po želji filtriran po stanju in igri")]
     public async Task<List<TournamentResponse>> GetAll(TournamentStatus? status, string? game)
     {
         var query = db.Tournaments.AsNoTracking();
@@ -30,8 +31,8 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
         return tournaments.Select(t => t.ToResponse()).ToList();
     }
 
+    /// <summary>Podrobnosti turnirja.</summary>
     [HttpGet("{id:guid}")]
-    [EndpointSummary("Podrobnosti turnirja")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<TournamentResponse>> GetById(Guid id)
     {
@@ -40,8 +41,8 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
         return tournament.ToResponse();
     }
 
+    /// <summary>Ustvari turnir v stanju DRAFT.</summary>
     [HttpPost]
-    [EndpointSummary("Ustvari turnir v stanju DRAFT")]
     [ProducesResponseType<TournamentResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<TournamentResponse>> Create(TournamentRequest request)
@@ -55,8 +56,8 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
         return CreatedAtAction(nameof(GetById), new { id = tournament.Id }, tournament.ToResponse());
     }
 
+    /// <summary>Uredi podatke turnirja; dovoljeno samo v stanju DRAFT.</summary>
     [HttpPut("{id:guid}")]
-    [EndpointSummary("Uredi turnir (samo v stanju DRAFT)")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -72,8 +73,8 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
         return tournament.ToResponse();
     }
 
+    /// <summary>Spremeni stanje turnirja: DRAFT → REGISTRATION ali DRAFT/REGISTRATION → CANCELLED.</summary>
     [HttpPut("{id:guid}/status")]
-    [EndpointSummary("Spremeni stanje: DRAFT → REGISTRATION ali → CANCELLED")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -92,8 +93,8 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
         return tournament.ToResponse();
     }
 
+    /// <summary>Izbriše turnir skupaj s prijavami in tekmami; dovoljeno v stanju DRAFT ali CANCELLED.</summary>
     [HttpDelete("{id:guid}")]
-    [EndpointSummary("Izbriši turnir (samo v stanju DRAFT ali CANCELLED)")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -104,7 +105,7 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
         if (tournament.Status is not (TournamentStatus.DRAFT or TournamentStatus.CANCELLED))
             return StateConflict("Izbrišeš lahko samo turnir v stanju DRAFT ali CANCELLED.");
 
-        db.Tournaments.Remove(tournament); // prijave in tekme izbriše kaskadno
+        db.Tournaments.Remove(tournament); // prijave in tekme izbriše baza (ON DELETE CASCADE)
         await db.SaveChangesAsync();
         return NoContent();
     }
