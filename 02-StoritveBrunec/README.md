@@ -34,7 +34,7 @@ docker compose up --build
 
 | Spremenljivka | Storitev | Privzeto | Opis |
 |---|---|---|---|
-| `DATABASE_URL` | obe | nastavi compose | `postgresql+psycopg://user:pass@host:5432/db` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | obe | nastavi compose | povezava do baze storitve (URL se sestavi v kodi) |
 | `SEED_DATA` | obe | `true` (compose), `false` (koda) | vstavi testne podatke v prazno bazo |
 | `MATCH_COMPLETED_SUBSCRIBERS` | Match | `http://rating-service:8000/v1/events/match-completed` | URL-ji naročnikov na `MatchCompleted`, ločeni z vejico |
 | `EVENT_TIMEOUT_SECONDS` | Match | `2` | timeout pri pošiljanju dogodka |
@@ -66,7 +66,10 @@ services:
   match-service:
     build: ./02-StoritveBrunec/00-MatchService
     environment:
-      DATABASE_URL: postgresql+psycopg://${MATCH_DB_USER:-match}:${MATCH_DB_PASSWORD:-match}@match-db:5432/match
+      DB_HOST: match-db
+      DB_NAME: match
+      DB_USER: ${MATCH_DB_USER:-match}
+      DB_PASSWORD: ${MATCH_DB_PASSWORD:-match}
       SEED_DATA: ${SEED_DATA:-true}
       MATCH_COMPLETED_SUBSCRIBERS: ${MATCH_COMPLETED_SUBSCRIBERS:-http://rating-service:8000/v1/events/match-completed}
     ports:
@@ -99,7 +102,10 @@ services:
   rating-service:
     build: ./02-StoritveBrunec/01-RatingService
     environment:
-      DATABASE_URL: postgresql+psycopg://${RATING_DB_USER:-rating}:${RATING_DB_PASSWORD:-rating}@rating-db:5432/rating
+      DB_HOST: rating-db
+      DB_NAME: rating
+      DB_USER: ${RATING_DB_USER:-rating}
+      DB_PASSWORD: ${RATING_DB_PASSWORD:-rating}
       SEED_DATA: ${SEED_DATA:-true}
     ports:
       - "8003:8000"
