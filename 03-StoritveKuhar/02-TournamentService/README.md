@@ -60,42 +60,40 @@ Kasnejša faza: objavi `TournamentStarted`, `MatchScheduled`, `TournamentFinishe
 
 ## Zagon
 
-Potrebuješ samo Docker. Vse ukaze poganjaj iz mape `03-StoritveKuhar`.
-
-**1. Zaženi storitev.** Dokler Team in Rating Service nista pripravljena, ju nadomesti WireMock (`docker-compose.mock.yml`):
+Tournament Service za seeding kliče Rating Service (Tilen), za prijave pa Team Service (Patrik), zato ga zaganjaj skupaj z ostalimi storitvami **iz korena repozitorija**:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.mock.yml up --build -d
-docker compose ps        # vse tri storitve morajo biti (healthy)
+docker compose up --build -d
+docker compose ps        # vse storitve morajo biti (healthy)
 ```
 
-Ko bosta pravi storitvi na voljo, zadošča `docker compose up --build -d`.
+- `http://localhost:8081/health` vrne `Healthy`, na `http://localhost:8081/scalar` je dokumentacija z gumbom *Test Request* za vsako operacijo.
+- `docker compose down` ustavi storitve, `docker compose down -v` pobriše še baze (ob naslednjem zagonu se testni podatki naložijo znova).
 
-**2. Preveri, da živi.** `http://localhost:8081/health` vrne `Healthy`, na `http://localhost:8081/scalar` pa je dokumentacija z gumbom *Test Request* za vsako operacijo.
-
-**3. Ustavi.** `docker compose down` ustavi storitve, `docker compose down -v` pobriše še bazo (ob naslednjem zagonu se testni podatki naložijo znova).
+Storitev deluje tudi sama (`docker compose up --build -d` v mapi `03-StoritveKuhar`), le da je takrat Rating Service nedosegljiv (naključni seeding) in prijave vračajo `503`.
 
 ### Lokalni razvoj (`dotnet run`)
 
-V Dockerju naj tečeta samo baza in mock, storitev pa zaženi iz IDE ali terminala:
+V Dockerju naj tečeta baza in Rating Service, storitev pa zaženi iz izvorne kode. Iz korena repozitorija:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.mock.yml up -d tournament-db external-mock
-cd 02-TournamentService && dotnet run
+docker compose up -d tournament-db rating-service
+cd 03-StoritveKuhar/02-TournamentService
+dotnet run
 ```
 
-Nastavitve za ta način so v `appsettings.Development.json` (baza na `localhost:5433`, mock na `localhost:8090`).
+Nastavitve za ta način so v `appsettings.Development.json`: baza na `localhost:5433`, Rating Service na `localhost:8003`, Team Service na `localhost:8083` (dogovorjena vrata, ko bo storitev na voljo). Dokumentacija: http://localhost:5033/scalar.
 
 ## Testiranje
 
-Testni podatki se naložijo sami (`SeedTestData`) in uporabljajo dogovorjene ID-je ekipe (tabela v `02-StoritveBrunec/README.md`): turnir **FERI CS2 Winter Cup** je v stanju `REGISTRATION`, ekipi `1` (Natus Vincere) in `2` (FaZe Clan) sta že prijavljeni. Team mock pozna ekipe `1`–`3` (CS2) in `9` (League of Legends); vse ostale zanj ne obstajajo.
+Testni podatki se naložijo sami (`SeedTestData`) in uporabljajo dogovorjene ID-je ekipe (tabela v `02-StoritveBrunec/README.md`): turnir **FERI CS2 Winter Cup** je v stanju `REGISTRATION`, ekipi `1` (Natus Vincere) in `2` (FaZe Clan) sta že prijavljeni.
 
 Najhitreje testiraš v Scalarju ali z `TournamentService.http` (nastavi `@host = http://localhost:8081`). Priporočen vrstni red:
 
 1. `GET /v1/tournaments?status=REGISTRATION` – poišči id turnirja FERI CS2 Winter Cup.
-2. `POST .../registrations` z `{ "teamId": "3" }` → `201`. Še enkrat → `409`, `9` → `422` (druga igra), `99` → `422` (ne obstaja).
-3. `POST .../start` → `200` in bracket: ekipa 3 (Vitality) ima bye, 1 (NAVI) igra proti 2 (FaZe) – seedi po ratingu 1388, 1339, 1281.
-4. `GET .../bracket` in `GET .../registrations` – tekme in seedi so shranjeni, turnir je `IN_PROGRESS`.
-5. Življenjski cikel na novem turnirju: `POST /v1/tournaments` → `PUT .../status` `REGISTRATION` → `PUT .../status` `CANCELLED` → `DELETE` → `204`. Prepovedani koraki (npr. urejanje po odprtju prijav) vrnejo `409`.
+2. `POST .../start` → `200` in bracket: NAVI (1) igra proti FaZe (2), seeda določi rating iz Rating Service. V `docker compose logs tournament-service` je vrstica »seeding po ratingu«.
+3. `GET .../bracket` in `GET .../registrations` – tekme in seedi so shranjeni, turnir je `IN_PROGRESS`; ponovni start vrne `409`.
+4. Življenjski cikel na novem turnirju: `POST /v1/tournaments` → `PUT .../status` `REGISTRATION` → `PUT .../status` `CANCELLED` → `DELETE` → `204`. Prepovedani koraki (npr. urejanje po odprtju prijav) vrnejo `409`.
+5. Prijava ekipe (`POST .../registrations` z `{ "teamId": "3" }`): dokler Team Service ni vključen, vrne `503` (»Team Service ni dosegljiv«). Ko bo, vrne `201`, ponovna prijava `409`, ekipa druge igre ali neobstoječa ekipa pa `422`.
 
-**Izpad drugih storitev:** ustavi mock z `docker compose -f docker-compose.yml -f docker-compose.mock.yml stop external-mock`. Prijava ekipe zdaj vrne `503`, start turnirja pa vseeno uspe z naključnim seedingom (v `docker compose logs tournament-service` je opozorilo). Mock nato znova zaženi z `start external-mock`.
+**Izpad Rating Service:** `docker compose stop rating-service` (iz korena), nato start novega turnirja – uspe z naključnim seedingom, v dnevniku je opozorilo. Storitev znova zaženeš z `docker compose start rating-service`.
