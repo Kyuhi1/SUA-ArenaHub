@@ -32,7 +32,11 @@ public class RatingClient(HttpClient http)
         }
         // če je zahtevo prekinil naš odjemalec, to ni izpad Rating Service
         catch (Exception e) when (!ct.IsCancellationRequested
-                                  && e is HttpRequestException or TaskCanceledException or JsonException)
+                                  && e is HttpRequestException      // ni povezave ali odgovor ni 2xx
+                                      or TaskCanceledException     // časovna omejitev
+                                      or JsonException             // neveljaven JSON
+                                      or NotSupportedException     // odgovor ni JSON
+                                      or InvalidOperationException) // naslov storitve ni nastavljen
         {
             throw new ServiceUnavailableException("Rating Service", e);
         }

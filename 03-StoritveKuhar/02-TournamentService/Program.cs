@@ -42,9 +42,12 @@ app.Run();
 
 // Registrira typed HttpClient za storitev drugega člana: naslov iz nastavitve Services:{name},
 // časovna omejitev 2 s (dogovor ekipe: vsak sinhroni klic ima omejitev).
+// Brez veljavnega naslova klient ostane nenastavljen in vsak klic šteje kot izpad storitve –
+// Tournament Service zato deluje tudi, če druga storitev ni nastavljena ali ne obstaja.
 void AddServiceClient<TClient>(string name) where TClient : class =>
     builder.Services.AddHttpClient<TClient>(client =>
     {
-        client.BaseAddress = new Uri(builder.Configuration[$"Services:{name}"]!);
+        if (Uri.TryCreate(builder.Configuration[$"Services:{name}"], UriKind.Absolute, out var address))
+            client.BaseAddress = address;
         client.Timeout = TimeSpan.FromSeconds(2);
     });
