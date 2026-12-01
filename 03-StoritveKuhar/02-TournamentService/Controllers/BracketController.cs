@@ -8,16 +8,17 @@ using TournamentService.Services;
 
 namespace TournamentService.Controllers;
 
-/// <summary>Start turnirja (seeding prek Rating Service) in pregled bracketa.</summary>
+/// <summary>Start turnirja (seeding prek Rating Service, tekme v Match Service) in pregled bracketa.</summary>
 [ApiController]
 [Route("v1/tournaments/{tournamentId:guid}")]
 [Produces("application/json")]
-public class BracketController(TournamentDb db, RatingClient ratings, ILogger<BracketController> logger)
+public class BracketController(TournamentDb db, RatingClient ratings, MatchClient matchService, ILogger<BracketController> logger)
     : ApiControllerBase
 {
     /// <summary>
     /// Začne turnir: razvrsti ekipe po ratingu (če Rating Service ni dosegljiv, naključno),
-    /// ustvari 1. krog bracketa in turnir prestavi v IN_PROGRESS.
+    /// ustvari 1. krog bracketa, turnir prestavi v IN_PROGRESS in tekme z dvema ekipama ustvari v Match Service
+    /// (če Match Service ni dosegljiv, turnir vseeno začne, tekme pa ostanejo brez MatchId).
     /// </summary>
     [HttpPost("start")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -53,7 +54,31 @@ public class BracketController(TournamentDb db, RatingClient ratings, ILogger<Br
 
         logger.LogInformation("Turnir {TournamentId} začet: {Teams} ekip, seeding {Seeding}",
             tournamentId, seeded.Count, teamRatings is null ? "naključni" : "po ratingu");
+
+        await CreateMatches(tournament, matches, ct);
         return matches.Select(m => m.ToResponse()).ToList();
+    }
+
+    /// <summary>
+    /// Tekme z dvema ekipama ustvari v Match Service in shrani njihove ID-je (bye tekme ne potrebujejo tekme).
+    /// Turnir je že začet, zato izpad Match Service ne razveljavi starta – tekme ostanejo brez MatchId.
+    /// </summary>
+    private async Task CreateMatches(Tournament tournament, List<BracketMatch> matches, CancellationToken ct)
+    {
+        foreach (var match in matches.Where(m => m.TeamAId is not null && m.TeamBId is not null))
+        {
+            try
+            {
+                match.MatchId = await matchService.CreateMatch(new CreateMatchRequest(
+                    tournament.Id, match.Round, tournament.Game, match.TeamAId!.Value, match.TeamBId!.Value), ct);
+            }
+            catch (ServiceUnavailableException e)
+            {
+                logger.LogWarning(e, "Match Service ni dosegljiv; tekme turnirja {TournamentId} niso ustvarjene", tournament.Id);
+                break; // ostalih tekem ne poskušamo, storitev ni dosegljiva
+            }
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Tekme bracketa po krogih in mestih; prazen seznam, dokler turnir ni začet.</summary>

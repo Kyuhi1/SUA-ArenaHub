@@ -83,7 +83,7 @@ Napake so pri Tournament v obliki ProblemDetails (`title`, `detail`, `status`), 
 |---|---|---|
 | 1 | `GET /v1/tournaments` | `200`, trije testni turnirji |
 | 2 | `GET /v1/tournaments?game=league of legends` | `200`, Maribor LoL League (igra `LEAGUE OF LEGENDS`) |
-| 3 | `POST /v1/tournaments/C1/start` | `200`, bracket T1 – T2; seed določi rating iz Rating Service |
+| 3 | `POST /v1/tournaments/C1/start` | `200`, bracket T1 – T2; seed določi rating iz Rating Service, tekma je ustvarjena v Match Service (`matchId`, vidna z `GET http://localhost:8002/v1/matches/{matchId}`) |
 | 4 | `POST /v1/tournaments/C1/start` še enkrat | `409` – turnir ni več v stanju REGISTRATION |
 | 5 | `POST /v1/tournaments` `{"name":"Test","game":"cs2","minTeams":2,"maxTeams":4,"registrationDeadline":"2027-01-15T18:00:00Z"}` | `201`, stanje `DRAFT`, igra `CS2` |
 | 6 | `PUT /v1/tournaments/{novi id}/status` `{"status":"REGISTRATION"}` | `200`, stanje `REGISTRATION` |
@@ -142,7 +142,7 @@ Vsaka storitev potrebuje samo svojo bazo; storitve drugih članov so opcijske. P
 | Team ne deluje → Tournament | `docker compose stop team-service`, nato prijava ekipe | `503` »Team Service ni dosegljiv«, ostale operacije delujejo |
 | Rating ne deluje → Tournament | `docker compose stop rating-service`, nato start turnirja | `200`, naključni seeding, v `docker compose logs tournament-service` opozorilo |
 | Rating ne deluje → Match | `docker compose stop rating-service`, nato zaključi tekmo | tekma je `COMPLETED`, v `docker compose logs match-service` »MatchCompleted … not delivered« |
-| Match ne deluje | `docker compose stop match-service` | Tournament in Rating delujeta normalno |
+| Match ne deluje | `docker compose stop match-service`, nato start turnirja | turnir se začne, tekme ostanejo brez `matchId` (opozorilo v dnevniku); Rating deluje normalno |
 | Baza izpade med delovanjem | `docker compose stop tournament-db` | `/health` → `503`, zahteve → `500`; po `docker compose start tournament-db` se storitev obnovi sama |
 | Baza ni dosegljiva ob zagonu storitve | `docker compose stop tournament-db && docker compose restart tournament-service` | storitev se ponovno zaganja (`Restarting`), po `docker compose start tournament-db` je `(healthy)` |
 

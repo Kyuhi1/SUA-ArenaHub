@@ -21,6 +21,7 @@ builder.Services.AddHealthChecks().AddDbContextCheck<TournamentDb>();
 // Storitve drugih članov ekipe.
 AddServiceClient<TeamClient>("Team");
 AddServiceClient<RatingClient>("Rating");
+AddServiceClient<MatchClient>("Match");
 
 var app = builder.Build();
 
