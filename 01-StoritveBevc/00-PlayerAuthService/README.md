@@ -46,4 +46,14 @@ OpenAPI dokumentacija bo na voljo v YAML obliki na `/v3/api-docs.yaml`, Swagger 
 3. Ko aplikacija teče, preveri OpenAPI dokumentacijo na `http://localhost:8080/v3/api-docs.yaml`.
 
 ### Docker
-TO-DO
+
+Ukaza zaženi iz mape Player & Auth Service:
+
+```bash
+docker build -t player-auth-service .
+docker run --rm --name player-auth-service --env-file .env.local -p 8080:8080 player-auth-service
+```
+
+Datoteka `.env.local` mora vsebovati `DB_HOST`, `DB_USERNAME` in `DB_PASSWORD`. Je lokalna konfiguracija in se ne oddaja v repozitorij.
+
+Aplikacija posluša na `http://localhost:8080`. Za ustavitev kontejnerja pritisni `Ctrl+C`.
