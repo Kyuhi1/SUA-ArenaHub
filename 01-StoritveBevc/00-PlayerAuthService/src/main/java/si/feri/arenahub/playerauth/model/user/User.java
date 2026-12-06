@@ -1,4 +1,4 @@
-package si.feri.arenahub.playerauth.model;
+package si.feri.arenahub.playerauth.model.user;
 
 import jakarta.persistence.*;
 import lombok.Getter;
