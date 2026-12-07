@@ -5,7 +5,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import si.feri.arenahub.playerauth.dto.AuthDTO.*;
-import si.feri.arenahub.playerauth.model.session.RefreshSession;
 import si.feri.arenahub.playerauth.service.AuthService;
 
 @RestController

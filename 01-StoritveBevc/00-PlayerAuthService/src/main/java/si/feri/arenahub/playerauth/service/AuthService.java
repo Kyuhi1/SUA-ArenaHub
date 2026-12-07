@@ -158,7 +158,8 @@ public class AuthService {
                 .issuer(jwtKeyProperties.issuer())
                 .subject(user.getId().toString())
                 .claim("name", user.getUsername())
-                .claim("role", List.of(user.getUserRole().name()))
+                .claim("roles", List.of(user.getUserRole().name()))
+                .issuedAt(now)
                 .expiresAt(accessExpiry)
                 .build();
 
