@@ -11,7 +11,7 @@ import java.util.*;
 public interface RefreshSessionRepository extends JpaRepository<RefreshSession, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from RefreshSession s join fetch s.user where s.tokenHash = :hash")
-    Optional<RefreshSession> findByTokenHashForUpgrade(@Param("hash") String hash);
+    Optional<RefreshSession> findByTokenHashForUpdate(@Param("hash") String hash);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<RefreshSession> findAllByFamilyIdAndRevokedAtIsNull(UUID familyId);

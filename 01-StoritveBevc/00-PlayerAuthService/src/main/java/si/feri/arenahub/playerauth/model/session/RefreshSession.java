@@ -30,7 +30,7 @@ public class RefreshSession {
     private String tokenHash;
 
     @Column(name = "family_id", nullable = false)
-    private String familyId;
+    private UUID familyId;
 
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;

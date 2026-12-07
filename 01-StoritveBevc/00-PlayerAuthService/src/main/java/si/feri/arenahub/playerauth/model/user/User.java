@@ -22,7 +22,7 @@ public class User {
     private String username;
 
     @Column(name = "password_hash", nullable = false, length = 50)
-    private String password;
+    private String passwordHash;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
