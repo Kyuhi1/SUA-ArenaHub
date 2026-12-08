@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
-import { GAMES, STATUS, type Game, type TournamentStatus } from '../data/games'
-import { TOURNAMENTS } from '../data/mock'
-import { Dialog, GamePicker, GameTabs, Icon, PageHead, Progress, StatusBadge, Tabs } from '../components/ui'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { api, date, tournamentForm, useApi, type Tournament } from '../api'
+import { TournamentFields } from '../components/TournamentFields'
+import { STATUS, gameInfo, type Game, type TournamentStatus } from '../data/games'
+import { Dialog, GamePicker, GameTabs, Icon, Notice, PageHead, StatusBadge, Tabs } from '../components/ui'
 
 type StatusFilter = TournamentStatus | 'ALL'
 
@@ -21,8 +22,22 @@ export default function TournamentsPage() {
   const [game, setGame] = useState<Game | 'ALL'>('ALL')
   const [creating, setCreating] = useState(false)
   const [newGame, setNewGame] = useState<Game>('CS2')
+  const [formError, setFormError] = useState<string>()
+  const navigate = useNavigate()
+  const { data, error, loading } = useApi<Tournament[]>('/tournaments')
 
-  const list = TOURNAMENTS.filter((t) => (status === 'ALL' || t.status === status) && (game === 'ALL' || t.game === game))
+  const list = (data ?? []).filter((t) => (status === 'ALL' || t.status === status) && (game === 'ALL' || t.game === game))
+
+  // Tournament Service: nov turnir nastane v stanju DRAFT
+  async function create(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    try {
+      const t = await api<Tournament>('/tournaments', 'POST', { ...tournamentForm(e.currentTarget), game: newGame })
+      navigate(`/turnirji/${t.id}`)
+    } catch (err) {
+      setFormError((err as Error).message)
+    }
+  }
 
   return (
     <main className="wrap">
@@ -35,9 +50,10 @@ export default function TournamentsPage() {
         <GameTabs value={game} onChange={setGame} />
       </div>
 
+      <Notice error={error} loading={loading} />
       <div className="grid-cards">
         {list.map((t) => {
-          const g = GAMES[t.game]
+          const g = gameInfo(t.game)
           return (
             <Link key={t.id} to={`/turnirji/${t.id}`} className="panel lift" style={{ overflow: 'hidden', textDecoration: 'none', display: 'flex', flexDirection: 'column' }}>
               <div style={{ position: 'relative', height: 140, background: g.bg }}>
@@ -47,27 +63,22 @@ export default function TournamentsPage() {
               </div>
               <div className="stack" style={{ padding: '16px 18px 18px', gap: 10 }}>
                 <h2 className="h3" style={{ fontSize: 19 }}>{t.name}</h2>
-                <span className="small muted">Rok prijave {t.deadline} · {t.note}</span>
-                <div className="row between small"><span className="muted">Ekipe</span><b>{t.teams.length} / {t.maxTeams}</b></div>
-                <Progress value={t.teams.length} max={t.maxTeams} />
+                <span className="small muted">Rok prijave {date(t.registrationDeadline)}</span>
+                <div className="row between small"><span className="muted">Ekipe</span><b>{t.minTeams}–{t.maxTeams}</b></div>
               </div>
             </Link>
           )
         })}
       </div>
-      {list.length === 0 && <p className="panel pad muted" style={{ margin: 0 }}>Ni turnirjev za ta izbor. Ustvari prvega!</p>}
+      {data && list.length === 0 && <p className="panel pad muted" style={{ margin: 0 }}>Ni turnirjev za ta izbor. Ustvari prvega!</p>}
 
       {creating && (
         <Dialog title="Nov turnir" onClose={() => setCreating(false)}>
-          <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); setCreating(false) }}>
-            <label className="field">Ime turnirja<input required placeholder="npr. FERI Spring Cup" /></label>
+          <form className="stack" style={{ gap: 14 }} onSubmit={create}>
+            <TournamentFields />
             <span className="field">Igra</span>
             <GamePicker value={newGame} onChange={setNewGame} />
-            <div className="form-grid">
-              <label className="field">Min. ekip<input type="number" min={2} defaultValue={2} /></label>
-              <label className="field">Maks. ekip<input type="number" min={2} defaultValue={8} /></label>
-              <label className="field">Rok prijave<input type="date" /></label>
-            </div>
+            <Notice error={formError} />
             <button className="btn">Shrani kot osnutek</button>
           </form>
         </Dialog>
@@ -75,3 +86,4 @@ export default function TournamentsPage() {
     </main>
   )
 }
+

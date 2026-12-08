@@ -6,8 +6,11 @@ namespace TournamentService.Clients;
 /// <summary>Del odgovora Team Service, ki ga potrebujemo (igra ekipe); ostala polja se prezrejo.</summary>
 public record TeamRoster(string Game);
 
-/// <summary>Klient za Team Service (Patrik Bevc), pogodba: GET /v1/teams/{teamId} (ID ekipe je UUID).</summary>
-public class TeamClient(HttpClient http)
+/// <summary>
+/// Klient za Team Service (Patrik Bevc), pogodba: GET /v1/teams/{teamId} (ID ekipe je UUID).
+/// Team Service zahteva JWT, zato klient posreduje glavo Authorization prejete zahteve.
+/// </summary>
+public class TeamClient(HttpClient http, IHttpContextAccessor context)
 {
     /// <summary>
     /// Vrne podatke ekipe ali null, če ekipa ne obstaja (404 ali 400).
@@ -17,7 +20,10 @@ public class TeamClient(HttpClient http)
     {
         try
         {
-            using var response = await http.GetAsync($"v1/teams/{teamId}", ct);
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"v1/teams/{teamId}");
+            var auth = context.HttpContext?.Request.Headers.Authorization.ToString();
+            if (!string.IsNullOrEmpty(auth)) request.Headers.TryAddWithoutValidation("Authorization", auth);
+            using var response = await http.SendAsync(request, ct);
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return null;
 
             response.EnsureSuccessStatusCode();

@@ -1,20 +1,53 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { GAMES, ICONS } from '../data/games'
-import { ME, TEAMS, TOURNAMENTS, eloOf } from '../data/mock'
-import { Crest, Dialog, Icon, StatusBadge } from '../components/ui'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { api, date, tournamentForm, useApi, useElo, type BracketMatch, type Registration, type Tournament } from '../api'
+import { ICONS, gameInfo } from '../data/games'
+import { useTeams } from '../teams'
+import { Bracket } from '../components/Bracket'
+import { TournamentFields } from '../components/TournamentFields'
+import { Crest, Dialog, Icon, Notice, StatusBadge } from '../components/ui'
 
 /** Podrobnosti turnirja: dejanja organizatorja, prijavljene ekipe in bracket. */
 export default function TournamentDetailPage() {
   const { id } = useParams()
-  const t = TOURNAMENTS.find((x) => x.id === id) ?? TOURNAMENTS[0]
-  const g = GAMES[t.game]
+  const navigate = useNavigate()
+  const { teams, mine, nameOf } = useTeams()
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null)
+  const [actionError, setActionError] = useState<string>()
 
-  const seeded = t.status === 'IN_PROGRESS' || t.status === 'FINISHED'
-  const regs = seeded ? [...t.teams].sort((a, b) => eloOf(b) - eloOf(a)) : t.teams
-  const candidates = TEAMS.filter((x) => x.game === t.game && !t.teams.includes(x.name))
-  const pairs = seeded ? [[regs[0], regs[3]], [regs[1], regs[2]]] : []
+  const tournament = useApi<Tournament>(`/tournaments/${id}`)
+  const regs = useApi<Registration[]>(`/tournaments/${id}/registrations`)
+  const t = tournament.data
+  const started = t?.status === 'IN_PROGRESS' || t?.status === 'FINISHED'
+  const bracket = useApi<BracketMatch[]>(started ? `/tournaments/${id}/bracket` : null)
+  const eloOf = useElo(t?.game)
+
+  if (!t) return <main className="wrap"><Link to="/turnirji" className="link-back">← Vsi turnirji</Link><Notice error={tournament.error} loading /></main>
+
+  const g = gameInfo(t.game)
+  const list = regs.data ?? []
+  const registered = new Set(list.map((r) => r.teamId))
+  const candidates = teams.filter((x) => x.game === t.game && !registered.has(x.id))
+  const myIds = new Set(mine.map((m) => m.id))
+
+  // vsako dejanje: klic storitve, nato osvežitev podatkov ali prikaz napake
+  async function run(action: () => Promise<unknown>) {
+    setActionError(undefined)
+    try {
+      await action()
+      tournament.reload(); regs.reload(); bracket.reload()
+    } catch (e) {
+      setActionError((e as Error).message)
+    }
+  }
+  const setStatus = (status: string) => run(() => api(`/tournaments/${id}/status`, 'PUT', { status }))
+
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const body = { ...tournamentForm(e.currentTarget), game: t!.game }
+    setDialog(null)
+    await run(() => api(`/tournaments/${id}`, 'PUT', body))
+  }
 
   return (
     <main className="wrap">
@@ -29,38 +62,42 @@ export default function TournamentDetailPage() {
           <div className="row wrap-row" style={{ gap: 10 }}><StatusBadge status={t.status} /><span className="small muted">{g.name} · single elimination</span></div>
           <h1 id="tname" className="cond h1">{t.name}</h1>
           <div className="row wrap-row" style={{ gap: 18, fontSize: 15 }}>
-            <span><span className="muted">Ekipe </span><b>{t.teams.length} / {t.maxTeams}</b></span>
+            <span><span className="muted">Ekipe </span><b>{list.length} / {t.maxTeams}</b></span>
             <span><span className="muted">Min. </span><b>{t.minTeams}</b></span>
-            <span><span className="muted">Rok prijave </span><b>{t.deadline}</b></span>
+            <span><span className="muted">Rok prijave </span><b>{date(t.registrationDeadline)}</b></span>
           </div>
         </div>
         <div className="row wrap-row" style={{ position: 'relative', justifyContent: 'flex-end' }}>
-          {t.status === 'DRAFT' && <><button className="btn-ghost" onClick={() => setDialog('edit')}>Uredi</button><button className="btn">Odpri prijave</button></>}
-          {t.status === 'REGISTRATION' && <><button className="btn-ghost">Prekliči turnir</button><button className="btn">Začni turnir</button></>}
+          {t.status === 'DRAFT' && <><button className="btn-ghost" onClick={() => setDialog('edit')}>Uredi</button><button className="btn" onClick={() => setStatus('REGISTRATION')}>Odpri prijave</button></>}
+          {t.status === 'REGISTRATION' && <><button className="btn-ghost" onClick={() => setStatus('CANCELLED')}>Prekliči turnir</button><button className="btn" onClick={() => run(() => api(`/tournaments/${id}/start`, 'POST'))}>Začni turnir</button></>}
           {(t.status === 'DRAFT' || t.status === 'CANCELLED') && <button className="btn-danger" onClick={() => setDialog('delete')}>Izbriši</button>}
           {t.status === 'IN_PROGRESS' && <span className="badge" style={{ background: '#3A1414', color: 'var(--live)' }}>Turnir poteka</span>}
         </div>
       </section>
+      <Notice error={actionError} />
 
       <div className="split">
         <section aria-labelledby="regs" className="panel pad stack side">
           <h2 id="regs" className="cond h2">Prijavljene ekipe</h2>
-          {regs.map((n, i) => (
-            <div key={n} className="row inset" style={{ padding: '10px 12px', background: n === ME.team ? 'var(--accent-bg)' : undefined }}>
-              <span className="cond" style={{ width: 26, fontSize: 22, color: 'var(--accent)' }}>{seeded ? i + 1 : '–'}</span>
-              <Crest name={n} size={40} />
+          <Notice error={regs.error} loading={regs.loading} />
+          {[...list].sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99)).map((r) => (
+            <div key={r.teamId} className="row inset" style={{ padding: '10px 12px', background: myIds.has(r.teamId) ? 'var(--accent-bg)' : undefined }}>
+              <span className="cond" style={{ width: 26, fontSize: 22, color: 'var(--accent)' }}>{r.seed ?? '–'}</span>
+              <Crest name={nameOf(r.teamId)} size={40} />
               <span style={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                <b>{n}</b><span className="tiny muted">{eloOf(n)} Elo</span>
+                <b>{nameOf(r.teamId)}</b><span className="tiny muted">{eloOf(r.teamId) ?? '–'} Elo</span>
               </span>
-              {t.status === 'REGISTRATION' && <button className="btn-ghost btn-sm" aria-label={`Odjavi ${n}`}>Odjavi</button>}
+              {t.status === 'REGISTRATION' && <button className="btn-ghost btn-sm" aria-label={`Odjavi ${nameOf(r.teamId)}`}
+                onClick={() => run(() => api(`/tournaments/${id}/registrations/${r.teamId}`, 'DELETE'))}>Odjavi</button>}
             </div>
           ))}
-          {regs.length === 0 && <p className="muted" style={{ margin: 0 }}>Še nobena ekipa. Odpri prijave, da se ekipe lahko prijavijo.</p>}
+          {regs.data && list.length === 0 && <p className="muted" style={{ margin: 0 }}>Še nobena ekipa. {t.status === 'DRAFT' && 'Odpri prijave, da se ekipe lahko prijavijo.'}</p>}
           {t.status === 'REGISTRATION' && candidates.length > 0 && (
             <div className="stack" style={{ paddingTop: 12, borderTop: '1px solid var(--line)', gap: 10 }}>
               <span className="field">Prijavi ekipo</span>
               <div className="row wrap-row" style={{ gap: 8 }}>
-                {candidates.map((c) => <button key={c.id} className="btn-ghost btn-sm">+ {c.name}</button>)}
+                {candidates.map((c) => <button key={c.id} className="btn-ghost btn-sm"
+                  onClick={() => run(() => api(`/tournaments/${id}/registrations`, 'POST', { teamId: c.id }))}>+ {c.name}</button>)}
               </div>
             </div>
           )}
@@ -68,29 +105,8 @@ export default function TournamentDetailPage() {
 
         <section aria-labelledby="bracket" className="panel pad stack main" style={{ gap: 16 }}>
           <h2 id="bracket" className="cond h2">Bracket</h2>
-          {seeded ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 1fr) 50px minmax(170px, 1fr) 50px minmax(150px, 180px)', alignItems: 'center', overflowX: 'auto' }}>
-              <div className="stack" style={{ gap: 24 }}>
-                {pairs.map(([a, b], i) => (
-                  <Link key={a} to="/tekme" className="inset" style={{ padding: 0, overflow: 'hidden', textDecoration: 'none' }}>
-                    <span className="tiny" style={{ display: 'block', padding: '6px 14px', fontWeight: 700, letterSpacing: 1, color: 'var(--accent-soft)' }}>TEKMA {i + 1}</span>
-                    <div className="row between" style={{ padding: '10px 14px', fontWeight: 700 }}><span>{a}</span><span className="tiny muted">#{i + 1}</span></div>
-                    <div className="row between" style={{ padding: '10px 14px', fontWeight: 700, borderTop: '1px solid #1c2335' }}><span>{b}</span><span className="tiny muted">#{4 - i}</span></div>
-                  </Link>
-                ))}
-              </div>
-              <svg viewBox="0 0 50 240" width="50" height="240" aria-hidden="true"><path d="M0 60 H25 V180 H0 M25 120 H50" fill="none" stroke="var(--accent)" strokeWidth="2" /></svg>
-              <div className="inset" style={{ padding: 0, overflow: 'hidden', border: '2px dashed var(--line-strong)' }}>
-                <span className="tiny" style={{ display: 'block', padding: '6px 14px', fontWeight: 700, letterSpacing: 1, color: 'var(--accent-soft)' }}>FINALE</span>
-                <div className="muted" style={{ padding: '10px 14px' }}>Zmagovalec 1</div>
-                <div className="muted" style={{ padding: '10px 14px', borderTop: '1px solid #1c2335' }}>Zmagovalec 2</div>
-              </div>
-              <svg viewBox="0 0 50 40" width="50" height="40" aria-hidden="true"><path d="M0 20 H50" fill="none" stroke="var(--line-strong)" strokeWidth="2" strokeDasharray="4 4" /></svg>
-              <div style={{ padding: 18, borderRadius: 16, background: 'var(--accent-bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: 'var(--accent)' }}>
-                <Icon d={ICONS.trophy} size={40} stroke={1.8} /><span className="cond" style={{ fontSize: 20, color: 'var(--text)' }}>Prvak</span>
-              </div>
-            </div>
-          ) : (
+          <Notice error={bracket.error} />
+          {bracket.data?.length ? <Bracket matches={bracket.data} /> : (
             <div className="inset" style={{ padding: 28, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center', color: 'var(--accent)' }}>
               <Icon d={ICONS.trophy} size={44} stroke={1.8} />
               <b style={{ color: 'var(--text)' }}>Bracket se ustvari ob začetku turnirja</b>
@@ -102,13 +118,8 @@ export default function TournamentDetailPage() {
 
       {dialog === 'edit' && (
         <Dialog title="Uredi turnir" onClose={() => setDialog(null)}>
-          <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); setDialog(null) }}>
-            <label className="field">Ime turnirja<input defaultValue={t.name} /></label>
-            <div className="form-grid">
-              <label className="field">Min. ekip<input type="number" defaultValue={t.minTeams} /></label>
-              <label className="field">Maks. ekip<input type="number" defaultValue={t.maxTeams} /></label>
-              <label className="field">Rok prijave<input type="date" /></label>
-            </div>
+          <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+            <TournamentFields t={t} />
             <button className="btn">Shrani</button>
           </form>
         </Dialog>
@@ -118,7 +129,7 @@ export default function TournamentDetailPage() {
           <p className="muted" style={{ margin: 0 }}>{t.name} in vse prijave bodo trajno izbrisani.</p>
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <button className="btn-ghost" onClick={() => setDialog(null)}>Prekliči</button>
-            <button className="btn-danger" onClick={() => setDialog(null)}>Izbriši</button>
+            <button className="btn-danger" onClick={() => api(`/tournaments/${id}`, 'DELETE').then(() => navigate('/turnirji'), (e: Error) => { setDialog(null); setActionError(e.message) })}>Izbriši</button>
           </div>
         </Dialog>
       )}

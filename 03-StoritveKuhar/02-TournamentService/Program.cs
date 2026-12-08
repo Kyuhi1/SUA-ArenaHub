@@ -18,7 +18,8 @@ builder.Services.AddDbContext<TournamentDb>(o => o
     .UseSeeding((db, _) => { if (seedTestData) TestData.Seed(db); }));
 builder.Services.AddHealthChecks().AddDbContextCheck<TournamentDb>();
 
-// Storitve drugih članov ekipe.
+// Storitve drugih članov ekipe (HttpContextAccessor: TeamClient posreduje JWT uporabnika).
+builder.Services.AddHttpContextAccessor();
 AddServiceClient<TeamClient>("Team");
 AddServiceClient<RatingClient>("Rating");
 AddServiceClient<MatchClient>("Match");

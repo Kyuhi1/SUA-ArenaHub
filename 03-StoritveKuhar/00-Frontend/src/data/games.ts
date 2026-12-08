@@ -3,8 +3,7 @@
 export type Game = 'CS2' | 'LEAGUE OF LEGENDS' | 'ROCKET LEAGUE'
 
 export type TournamentStatus = 'DRAFT' | 'REGISTRATION' | 'IN_PROGRESS' | 'FINISHED' | 'CANCELLED'
-export type MatchStatus = 'SCHEDULED' | 'LIVE' | 'COMPLETED'
-export type Status = TournamentStatus | MatchStatus
+export type MatchStatus = 'SCHEDULED' | 'READY' | 'IN_PROGRESS' | 'AWAITING_CONFIRMATION' | 'COMPLETED' | 'DISPUTED'
 
 const TARGET = 'M12 2 V6 M12 18 V22 M2 12 H6 M18 12 H22 M12 5 A7 7 0 1 0 12 19 A7 7 0 1 0 12 5 Z M12 10.5 A1.5 1.5 0 1 0 12 13.5 A1.5 1.5 0 1 0 12 10.5 Z'
 const SWORDS = 'M4 3 L16 15 M13 17 L18 12 M16 15 L20 19 M20 3 L8 15 M6 12 L11 17 M8 15 L4 19'
@@ -17,16 +16,22 @@ export const GAMES: Record<Game, { name: string; short: string; bg: string; fg: 
   'ROCKET LEAGUE': { name: 'Rocket League', short: 'RL', bg: '#0E1C38', fg: '#60A5FA', icon: BALL },
 }
 
-/** Oznaka, ozadje in barva značke za vsak status. */
-export const STATUS: Record<Status, [string, string, string]> = {
+/** Igra iz storitve; neznana igra (npr. VALORANT) dobi nevtralne barve. */
+export const gameInfo = (game: string) =>
+  GAMES[game as Game] ?? { name: game, short: game.slice(0, 4), bg: '#232C42', fg: '#C3CADB', icon: ICONS.all }
+
+/** Oznaka, ozadje in barva značke za vsak status turnirja ali tekme. */
+export const STATUS: Record<string, [string, string, string]> = {
   DRAFT: ['Osnutek', '#232C42', '#C3CADB'],
   REGISTRATION: ['Prijave odprte', '#103626', '#34D399'],
   IN_PROGRESS: ['V teku', '#3A1414', '#FF5A5A'],
   FINISHED: ['Končan', '#2A1A0C', '#FF9C55'],
   CANCELLED: ['Preklican', '#26262C', '#FCA5A5'],
   SCHEDULED: ['Načrtovana', '#232C42', '#C3CADB'],
-  LIVE: ['V živo', '#3A1414', '#FF5A5A'],
+  READY: ['Termin potrjen', '#0E1C38', '#60A5FA'],
+  AWAITING_CONFIRMATION: ['Čaka potrditev', '#2A1A0C', '#FF9C55'],
   COMPLETED: ['Končana', '#2A1A0C', '#FF9C55'],
+  DISPUTED: ['Spor', '#3A1414', '#FCA5A5'],
 }
 
 /** Kratica iz imena ("Novo Mesto Ninjas" → "NM"). */

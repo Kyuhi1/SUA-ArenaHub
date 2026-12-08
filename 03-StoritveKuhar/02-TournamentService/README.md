@@ -52,7 +52,7 @@ Napake so v obliki ProblemDetails (RFC 9457).
 ### Sodelovanje z drugimi storitvami
 | Klic | Namen | Ob izpadu |
 |---|---|---|
-| Team Service `GET /v1/teams/{teamId}/roster` | preverjanje ekipe ob prijavi | 503, prijava začasno ni mogoča |
+| Team Service `GET /v1/teams/{teamId}` | preverjanje ekipe ob prijavi (posreduje JWT uporabnika iz glave `Authorization`) | 503, prijava začasno ni mogoča |
 | Rating Service `GET /v1/ratings?game=&teamIds=` | ratingi za seeding | naključni seeding |
 | Match Service `POST /v1/matches` | ob startu ustvari tekme 1. kroga (ID tekme se shrani kot `matchId`) | turnir vseeno začne, tekme ostanejo brez `matchId` |
 
