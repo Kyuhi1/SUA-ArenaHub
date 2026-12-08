@@ -56,4 +56,11 @@ npm run lint
 ```
 
 ## Docker
-_TODO: večstopenjski Dockerfile (node:alpine → nginx:alpine) s proxyjem `/api` na Gateway._
+Večstopenjski `Dockerfile`: `node:24-alpine` zgradi aplikacijo (`npm run build`), `nginx:alpine` jo streže.
+`nginx.conf` posreduje `/api/*` na `gateway:8080` (kot Vite proxy v razvoju), neznane poti vrne kot `index.html` (React Router), `/health` služi za healthcheck.
+
+```bash
+docker compose up -d --build frontend
+```
+
+Aplikacija je na http://localhost:3000.
