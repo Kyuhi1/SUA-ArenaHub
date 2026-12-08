@@ -17,5 +17,6 @@ build/
 .gradle/
 out/
 
-
+# Files
 **/application-local.properties
+/secrets
