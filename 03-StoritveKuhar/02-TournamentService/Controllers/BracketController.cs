@@ -12,7 +12,7 @@ namespace TournamentService.Controllers;
 [ApiController]
 [Route("v1/tournaments/{tournamentId:guid}")]
 [Produces("application/json")]
-public class BracketController(TournamentDb db, RatingClient ratings, MatchClient matchService, ILogger<BracketController> logger)
+public class BracketController(TournamentDb db, RatingClient ratings, BracketProgress progress, ILogger<BracketController> logger)
     : ApiControllerBase
 {
     /// <summary>
@@ -55,30 +55,8 @@ public class BracketController(TournamentDb db, RatingClient ratings, MatchClien
         logger.LogInformation("Turnir {TournamentId} začet: {Teams} ekip, seeding {Seeding}",
             tournamentId, seeded.Count, teamRatings is null ? "naključni" : "po ratingu");
 
-        await CreateMatches(tournament, matches, ct);
+        await progress.Advance(tournament, ct); // tekme v Match Service (in 2. krog, če ga bye-i že določijo)
         return matches.Select(m => m.ToResponse()).ToList();
-    }
-
-    /// <summary>
-    /// Tekme z dvema ekipama ustvari v Match Service in shrani njihove ID-je (bye tekme ne potrebujejo tekme).
-    /// Turnir je že začet, zato izpad Match Service ne razveljavi starta – tekme ostanejo brez MatchId.
-    /// </summary>
-    private async Task CreateMatches(Tournament tournament, List<BracketMatch> matches, CancellationToken ct)
-    {
-        foreach (var match in matches.Where(m => m.TeamAId is not null && m.TeamBId is not null))
-        {
-            try
-            {
-                match.MatchId = await matchService.CreateMatch(new CreateMatchRequest(
-                    tournament.Id, match.Round, tournament.Game, match.TeamAId!.Value, match.TeamBId!.Value), ct);
-            }
-            catch (ServiceUnavailableException e)
-            {
-                logger.LogWarning(e, "Match Service ni dosegljiv; tekme turnirja {TournamentId} niso ustvarjene", tournament.Id);
-                break; // ostalih tekem ne poskušamo, storitev ni dosegljiva
-            }
-        }
-        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Tekme bracketa po krogih in mestih; prazen seznam, dokler turnir ni začet.</summary>

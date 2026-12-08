@@ -36,7 +36,7 @@ docker compose up --build
 |---|---|---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | obe | nastavi compose | povezava do baze storitve (URL se sestavi v kodi) |
 | `SEED_DATA` | obe | `true` (compose), `false` (koda) | vstavi testne podatke v prazno bazo |
-| `MATCH_COMPLETED_SUBSCRIBERS` | Match | `http://rating-service:8000/v1/events/match-completed` | URL-ji naročnikov na `MatchCompleted`, ločeni z vejico |
+| `MATCH_COMPLETED_SUBSCRIBERS` | Match | `http://rating-service:8000/v1/events/match-completed,http://tournament-service:8080/v1/events/match-completed` | URL-ji naročnikov na `MatchCompleted`, ločeni z vejico |
 | `EVENT_TIMEOUT_SECONDS` | Match | `2` | timeout pri pošiljanju dogodka |
 | `MATCH_DB_USER`, `MATCH_DB_PASSWORD` | compose | `match` | uporabnik baze `match-db` |
 | `RATING_DB_USER`, `RATING_DB_PASSWORD` | compose | `rating` | uporabnik baze `rating-db` |

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using TournamentService.Clients;
 using TournamentService.Data;
+using TournamentService.Services;
 
 // Tournament Service – upravlja turnirje, prijave ekip in bracket (REST + PostgreSQL).
 var builder = WebApplication.CreateBuilder(args);
@@ -23,6 +24,7 @@ builder.Services.AddHttpContextAccessor();
 AddServiceClient<TeamClient>("Team");
 AddServiceClient<RatingClient>("Rating");
 AddServiceClient<MatchClient>("Match");
+builder.Services.AddScoped<BracketProgress>();
 
 var app = builder.Build();
 
