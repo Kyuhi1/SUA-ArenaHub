@@ -40,7 +40,7 @@ public class AuthController {
                 ));
     }
 
-    @PostMapping("/logut")
+    @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody LogoutRequest logoutRequest) {
         authService.logout(logoutRequest.refreshToken());

@@ -11,7 +11,7 @@ public class AuthDTO {
 
     public record RegisterRequest(
             @NotBlank @Size(min = 3) String username,
-            @NotBlank @Size(max = 8) String password
+            @NotBlank @Size(min = 8, max = 256) String password
     ) {}
 
     public record LoginRequest(

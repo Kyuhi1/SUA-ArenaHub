@@ -7,6 +7,8 @@ services:
     env_file: ./00-PlayerAuthService/.env
     ports:
       - "8082:8080"
+    volumes:
+      - ./00-PlayerAuthService/secrets:/app/secrets:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/v3/api-docs > /dev/null || exit 1"]
       interval: 10s

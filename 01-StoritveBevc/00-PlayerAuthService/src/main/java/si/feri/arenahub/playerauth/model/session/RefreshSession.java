@@ -35,7 +35,7 @@ public class RefreshSession {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
-    @Column(name = "revoked_at", nullable = false)
+    @Column(name = "revoked_at", nullable = true)
     private Instant revokedAt;
 
     @Column(name = "created_at", nullable = false)
