@@ -80,7 +80,7 @@ function MatchDetail({ m, tournament, myTeam, onChange }: { m: Match; tournament
     setError(undefined)
     try {
       await api(`/matches/${m.id}${path}`, 'POST', body)
-      onChange(); disputes.reload()
+      onChange(); disputes.reload(); eloOf.reload()
     } catch (e) {
       setError((e as Error).message)
     }
@@ -135,8 +135,8 @@ function MatchDetail({ m, tournament, myTeam, onChange }: { m: Match; tournament
               </div>
             )}
             {m.status === 'SCHEDULED' && (
-              <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={(e) => post('/schedule/propose', { team_id: team, proposed_at: new Date(String(form(e).get('at'))).toISOString() })}>
-                <label className="field" style={{ flexGrow: 1 }}>Predlagaj termin<input name="at" type="datetime-local" required /></label>
+              <form className="row wrap-row" style={{ alignItems: 'flex-end' }} onSubmit={(e) => post('/schedule/propose', { team_id: team, proposed_at: new Date(String(form(e).get('at'))).toISOString() })}>
+                <label className="field" style={{ flex: '1 1 180px' }}>Predlagaj termin<input name="at" type="datetime-local" required /></label>
                 <button className="btn-ghost btn-sm">Predlagaj</button>
               </form>
             )}
@@ -156,6 +156,9 @@ function MatchDetail({ m, tournament, myTeam, onChange }: { m: Match; tournament
             onSubmit={(e) => { const f = form(e); post('/results', { team_id: team, score_a: Number(f.get('a')), score_b: Number(f.get('b')) }) }}>
             <h3 className="cond" style={{ margin: 0, fontSize: 20, flex: '1 1 100%' }}>Vpiši končni rezultat</h3>
             <span className="tiny muted" style={{ flex: '1 1 100%' }}>Obe ekipi vpišeta rezultat; če se ujemata, je tekma končana, sicer se odpre spor.</span>
+            {([[m.team_a_id, m.report_a], [m.team_b_id, m.report_b]] as const).map(([id, r]) => r && (
+              <span key={id} className="small" style={{ flex: '1 1 100%' }}>{nameOf(id)} je vpisala <b>{r.score_a} : {r.score_b}</b>{id === team ? ', čaka nasprotnika' : ''}</span>
+            ))}
             <label className="field" style={{ flex: '1 1 120px' }}>{a}<input name="a" type="number" min={0} required /></label>
             <label className="field" style={{ flex: '1 1 120px' }}>{b}<input name="b" type="number" min={0} required /></label>
             <button className="btn">Potrdi rezultat</button>

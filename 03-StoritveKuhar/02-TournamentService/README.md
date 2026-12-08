@@ -20,7 +20,7 @@ Je lastnik podatkov o turnirjih; druge storitve do njih dostopajo samo prek tega
 
 ### Življenjski cikel
 `DRAFT → REGISTRATION → IN_PROGRESS → FINISHED`, iz `DRAFT` ali `REGISTRATION` lahko → `CANCELLED`.
-(Faza `SEEDING` se izvede znotraj operacije start; `FINISHED` pride v fazi z dogodki.)
+(Faza `SEEDING` se izvede znotraj operacije start; `FINISHED` nastavi dogodek `MatchCompleted` za finale.)
 
 ### Pravila
 - Turnir se ureja samo v `DRAFT`, ekipe se prijavljajo in odjavljajo samo v `REGISTRATION`.
@@ -54,12 +54,18 @@ Napake so v obliki ProblemDetails (RFC 9457).
 |---|---|---|
 | Team Service `GET /v1/teams/{teamId}` | preverjanje ekipe ob prijavi (posreduje JWT uporabnika iz glave `Authorization`) | 503, prijava začasno ni mogoča |
 | Rating Service `GET /v1/ratings?game=&teamIds=` | ratingi za seeding | naključni seeding |
-| Match Service `POST /v1/matches` | ob startu ustvari tekme 1. kroga (ID tekme se shrani kot `matchId`) | turnir vseeno začne, tekme ostanejo brez `matchId` |
+| Match Service `POST /v1/matches` | ob startu in ob napredovanju ustvari tekme kroga (ID tekme se shrani kot `matchId`) | turnir vseeno začne, tekme ostanejo brez `matchId`; ustvarijo se ob naslednjem rezultatu |
 
 Klici imajo časovno omejitev 2 s. Naslovi so v konfiguraciji (`Services__Team`, `Services__Rating`, `Services__Match`).
 
 ## Dogodki
-Kasnejša faza: objavi `TournamentStarted`, `MatchScheduled`, `TournamentFinished`; posluša `MatchCompleted`.
+Posluša `MatchCompleted` iz Match Service na `POST /v1/events/match-completed` (naslov je v `MATCH_COMPLETED_SUBSCRIBERS` Match Service; endpoint ni izpostavljen prek Gatewaya):
+
+1. zmagovalec se zapiše v tekmo bracketa (`winnerTeamId`),
+2. ko sta znana zmagovalca tekem (r, 2q-1) in (r, 2q), nastane tekma (r+1, q) in se ustvari v Match Service,
+3. ko je znan zmagovalec finala, je turnir `FINISHED`.
+
+Tekma, ki ni del bracketa, in ponovljen dogodek se prezreta (odgovor `204`).
 
 ## Zagon
 

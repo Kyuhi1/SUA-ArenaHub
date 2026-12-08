@@ -14,7 +14,9 @@ export interface Match {
   id: string; tournament_id: string; round: number; game: string; status: string
   team_a_id: string; team_b_id: string; scheduled_at: string | null; proposed_at: string | null; proposed_by_team_id: string | null
   score_a: number | null; score_b: number | null; winner_team_id: string | null; completed_at: string | null
+  report_a: Score | null; report_b: Score | null   // rezultat, ki ga je vpisala ekipa A oz. B
 }
+export interface Score { score_a: number; score_b: number }
 export interface Dispute { id: number; opened_by_team_id: string; reason: string; status: string; resolution: string | null; created_at: string }
 
 export interface LeaderboardEntry { entity_id: string; game: string; rating: number; wins: number; losses: number; rank: number; provisional: boolean }
@@ -129,9 +131,9 @@ export function tournamentForm(form: HTMLFormElement) {
 /** Kratek prikaz ID-ja, ko ime ni znano ("a000…01"). */
 export const shortId = (id: string) => `${id.slice(0, 4)}…${id.slice(-2)}`
 
-/** Elo ekip za igro iz Rating Service (entity_id → rating). */
+/** Elo ekip za igro iz Rating Service (entity_id → rating); eloOf.reload() ga osveži po končani tekmi. */
 export function useElo(game: string | undefined) {
-  const { data } = useApi<LeaderboardEntry[]>(game ? `/leaderboards?game=${encodeURIComponent(game)}&limit=500` : null)
+  const { data, reload } = useApi<LeaderboardEntry[]>(game ? `/leaderboards?game=${encodeURIComponent(game)}&limit=500` : null)
   const map = new Map((data ?? []).map((e) => [e.entity_id, e]))
-  return (teamId: string | null | undefined) => (teamId ? map.get(teamId)?.rating : undefined)
+  return Object.assign((teamId: string | null | undefined) => (teamId ? map.get(teamId)?.rating : undefined), { reload })
 }

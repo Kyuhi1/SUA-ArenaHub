@@ -12,7 +12,7 @@ namespace TournamentService.Controllers;
 [Produces("application/json")]
 public class TournamentsController(TournamentDb db) : ApiControllerBase
 {
-    // Dovoljeni ročni prehodi stanj; IN_PROGRESS nastavi start, FINISHED bodo nastavili dogodki.
+    // Dovoljeni ročni prehodi stanj; IN_PROGRESS nastavi start, FINISHED dogodek MatchCompleted.
     private static readonly Dictionary<TournamentStatus, TournamentStatus[]> AllowedTransitions = new()
     {
         [TournamentStatus.DRAFT] = [TournamentStatus.REGISTRATION, TournamentStatus.CANCELLED],

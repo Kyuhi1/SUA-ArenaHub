@@ -58,4 +58,43 @@ public static class BracketGenerator
         }
         return matches;
     }
+
+    /// <summary>
+    /// Tekme naslednjih krogov, za katere sta znana zmagovalca obeh predhodnih tekem in še ne obstajajo:
+    /// zmagovalca tekem (r, 2q-1) in (r, 2q) se srečata v tekmi (r+1, q). Ustvari tudi več krogov hkrati,
+    /// če se zmagovalci že poznajo (npr. dva bye-a v istem paru).
+    /// </summary>
+    public static List<BracketMatch> NextMatches(Guid tournamentId, IReadOnlyCollection<BracketMatch> bracket)
+    {
+        var all = bracket.ToDictionary(m => (m.Round, m.Position));
+        var created = new List<BracketMatch>();
+
+        // število tekem v krogu: v 1. krogu size/2, v vsakem naslednjem pol manj; finale ima eno
+        for (int round = 1, count = bracket.Count(m => m.Round == 1); count > 1; round++, count /= 2)
+        {
+            for (var q = 1; q <= count / 2; q++)
+            {
+                if (all.ContainsKey((round + 1, q))) continue;
+                if (!all.TryGetValue((round, 2 * q - 1), out var a) || a.WinnerTeamId is null) continue;
+                if (!all.TryGetValue((round, 2 * q), out var b) || b.WinnerTeamId is null) continue;
+
+                var next = new BracketMatch
+                {
+                    TournamentId = tournamentId, Round = round + 1, Position = q,
+                    TeamAId = a.WinnerTeamId, TeamBId = b.WinnerTeamId
+                };
+                all[(next.Round, next.Position)] = next;
+                created.Add(next);
+            }
+        }
+        return created;
+    }
+
+    /// <summary>Zmagovalec turnirja: zmagovalec finala (edine tekme zadnjega kroga) ali null, če še ni znan.</summary>
+    public static Guid? Champion(IReadOnlyCollection<BracketMatch> bracket)
+    {
+        var rounds = 1;
+        for (var count = bracket.Count(m => m.Round == 1); count > 1; count /= 2) rounds++;
+        return bracket.FirstOrDefault(m => m.Round == rounds)?.WinnerTeamId;
+    }
 }

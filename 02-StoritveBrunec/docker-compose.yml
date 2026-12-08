@@ -28,7 +28,7 @@ services:
       DB_USER: ${MATCH_DB_USER:-match}
       DB_PASSWORD: ${MATCH_DB_PASSWORD:-match}
       SEED_DATA: ${SEED_DATA:-true}
-      MATCH_COMPLETED_SUBSCRIBERS: ${MATCH_COMPLETED_SUBSCRIBERS:-http://rating-service:8000/v1/events/match-completed}
+      MATCH_COMPLETED_SUBSCRIBERS: ${MATCH_COMPLETED_SUBSCRIBERS:-http://rating-service:8000/v1/events/match-completed,http://tournament-service:8080/v1/events/match-completed}
     ports:
       - "8002:8000"
     depends_on:
