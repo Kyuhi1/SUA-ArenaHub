@@ -36,3 +36,4 @@ build/
 ### Files ###
 /src/main/resources/application-local.properties
 .env.local
+/secrets

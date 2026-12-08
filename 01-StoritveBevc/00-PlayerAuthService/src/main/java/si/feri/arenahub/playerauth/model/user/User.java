@@ -21,7 +21,7 @@ public class User {
     @Column(nullable = false, length = 50)
     private String username;
 
-    @Column(name = "password_hash", nullable = false, length = 50)
+    @Column(name = "password_hash", nullable = false, length = 75)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
