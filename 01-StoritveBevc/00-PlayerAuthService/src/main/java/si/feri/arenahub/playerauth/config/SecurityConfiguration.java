@@ -27,6 +27,7 @@ public class SecurityConfiguration {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
+                                "/error",
                                 "/v1/auth/register",
                                 "/v1/auth/login",
                                 "/v1/auth/refresh",

@@ -155,7 +155,8 @@ public class PlayerService {
         account.setExternalId(request.externalId());
         account.setDisplayName(request.displayName());
 
-        return toGameAccountResponse(account);
+        GameAccount savedAccount = accounts.save(account);
+        return toGameAccountResponse(savedAccount);
     }
 
     @Transactional
@@ -208,8 +209,8 @@ public class PlayerService {
         return new GameAccountResponse(
                 gameAccount.getId(),
                 gameAccount.getAccountProvider(),
-                gameAccount.getExternalId(),
                 gameAccount.getDisplayName(),
+                gameAccount.getExternalId(),
                 gameAccount.getCreatedAt()
         );
     }

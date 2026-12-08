@@ -1,6 +1,7 @@
 package si.feri.arenahub.teamservice.client;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -23,10 +24,11 @@ public class PlayerAuthClient {
                 .build();
     }
 
-    public void requirePlayerExists(UUID playerId) {
+    public void requirePlayerActive(UUID playerId, String accessToken) {
         try {
             client.get()
-                    .uri("/v1/players/{playerId}", playerId)
+                    .uri("/v1/players/{playerId}/status", playerId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                     .retrieve()
                     .toBodilessEntity();
         } catch (HttpClientErrorException.NotFound exception) {
@@ -34,10 +36,20 @@ public class PlayerAuthClient {
                     HttpStatus.BAD_REQUEST,
                     "Player does not exist in Player & Auth Service"
             );
+        } catch (HttpClientErrorException.Unauthorized exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Player Auth rejected the access token"
+            );
+        } catch (HttpClientErrorException.Forbidden exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Not permitted to check this player"
+            );
         } catch (RestClientException exception) {
             throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Player & Auth Service is unavailable"
+                    HttpStatus.BAD_GATEWAY,
+                    "Could not check player with Player & Auth Service"
             );
         }
     }

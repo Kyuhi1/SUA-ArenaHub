@@ -24,6 +24,8 @@ services:
     env_file: ./01-TeamService/.env
     environment:
       SERVICES_PLAYER_AUTH_BASE_URL: http://player-auth-service:8080
+      PLAYER_AUTH_BASE_URL: http://player-auth-service:8080/.well-known/jwks.json
+      JWT_ISSUER: http://localhost:8080
     ports:
       - "8083:8080"
     healthcheck:

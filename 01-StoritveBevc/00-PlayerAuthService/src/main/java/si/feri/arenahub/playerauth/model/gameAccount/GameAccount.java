@@ -30,7 +30,7 @@ public class GameAccount {
     private User user;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(name = "provider", nullable = false, length = 20)
     private AccountProvider accountProvider;
 
     @Column(name = "external_id", nullable = false, length = 100)

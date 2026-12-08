@@ -9,7 +9,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "user")
+@Table(
+        name = "user",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_user_username",
+                columnNames = "username"
+        )
+)
 @Getter
 @Setter
 @NoArgsConstructor

@@ -53,7 +53,6 @@ public class PlayerController {
     }
 
     @GetMapping("/{playerId}/status")
-    @PreAuthorize("hasRole('ADMIN')")
     public PlayerStatusResponse getStatus(@PathVariable UUID playerId) {
         return players.getStatus(playerId);
     }
