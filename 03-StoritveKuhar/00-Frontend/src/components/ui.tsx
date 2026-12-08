@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { GAMES, ICONS, STATUS, initials, type Game, type Status } from '../data/games'
+import { GAMES, ICONS, STATUS, gameInfo, initials, type Game } from '../data/games'
 
 /** Ikona iz nabora ICONS ali poljubne SVG poti. */
 export function Icon({ d, size = 22, stroke = 2 }: { d: string; size?: number; stroke?: number }) {
@@ -12,8 +12,9 @@ export function Icon({ d, size = 22, stroke = 2 }: { d: string; size?: number; s
 }
 
 /** Ikona igre (tarča, meča, žoga) v barvi igre. */
-export function GameIcon({ game, size = 22 }: { game: Game; size?: number }) {
-  return <span style={{ color: GAMES[game].fg, display: 'inline-flex' }}><Icon d={GAMES[game].icon} size={size} /></span>
+export function GameIcon({ game, size = 22 }: { game: string; size?: number }) {
+  const g = gameInfo(game)
+  return <span style={{ color: g.fg, display: 'inline-flex' }}><Icon d={g.icon} size={size} /></span>
 }
 
 /** Logotip ArenaHub. */
@@ -26,14 +27,14 @@ export function Logo({ size = 30 }: { size?: number }) {
 }
 
 /** Značka statusa turnirja ali tekme. */
-export function StatusBadge({ status }: { status: Status }) {
-  const [label, bg, fg] = STATUS[status]
+export function StatusBadge({ status }: { status: string }) {
+  const [label, bg, fg] = STATUS[status] ?? [status, 'var(--line)', 'var(--text-soft)']
   return <span className="badge" style={{ background: bg, color: fg }}>{label}</span>
 }
 
 /** Grb ekipe (kratica) v barvah igre. */
-export function Crest({ name, game, size = 44, mine = false }: { name: string; game?: Game; size?: number; mine?: boolean }) {
-  const g = game ? GAMES[game] : undefined
+export function Crest({ name, game, size = 44, mine = false }: { name: string; game?: string; size?: number; mine?: boolean }) {
+  const g = game ? gameInfo(game) : undefined
   return (
     <span className="crest" style={{
       width: size, height: size, fontSize: size * 0.4,
@@ -44,9 +45,11 @@ export function Crest({ name, game, size = 44, mine = false }: { name: string; g
   )
 }
 
-/** Trak zasedenosti (npr. ekipe na turnirju). */
-export function Progress({ value, max }: { value: number; max: number }) {
-  return <div className="progress"><span style={{ width: `${Math.round((value / max) * 100)}%` }} /></div>
+/** Sporočilo o napaki ali nalaganju (prazno, če ni ničesar za prikaz). */
+export function Notice({ error, loading }: { error?: string | null; loading?: boolean }) {
+  if (error) return <p role="alert" className="panel pad" style={{ margin: 0, color: 'var(--danger)', borderColor: 'var(--danger-line)' }}>{error}</p>
+  if (loading) return <p className="muted" style={{ margin: 0 }}>Nalagam …</p>
+  return null
 }
 
 /** Naslov strani z opisom in dejanji na desni. */

@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet } from 'react-router'
-import { ME } from '../data/mock'
+import { Link, Navigate, NavLink, Outlet } from 'react-router'
+import { session } from '../api'
+import { TeamsProvider, useTeams } from '../teams'
 import { Crest, Logo } from './ui'
 
 const NAV = [
@@ -10,8 +11,15 @@ const NAV = [
   { to: '/lestvice', label: 'Lestvice' },
 ]
 
-/** Skupna postavitev: glava z menijem in vsebina strani. */
+/** Skupna postavitev: glava z menijem in vsebina strani; brez prijave preusmeri na /prijava. */
 export default function Layout() {
+  if (!session.get()) return <Navigate to="/prijava" replace />
+  return <TeamsProvider><Shell /></TeamsProvider>
+}
+
+function Shell() {
+  const me = session.get()!
+  const { mine } = useTeams()
   return (
     <>
       <header className="topbar">
@@ -21,10 +29,10 @@ export default function Layout() {
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'}>{n.label}</NavLink>)}
           </nav>
           <Link to="/profil" className="me" aria-label="Moj profil">
-            <Crest name={ME.nick} size={40} mine />
+            <Crest name={me.username} size={40} mine />
             <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-              <span style={{ fontWeight: 700 }}>{ME.nick}</span>
-              <span className="tiny muted">{ME.team}</span>
+              <span style={{ fontWeight: 700 }}>{me.username}</span>
+              <span className="tiny muted">{mine[0]?.name ?? 'brez ekipe'}</span>
             </span>
           </Link>
         </div>

@@ -1,16 +1,29 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { GAMES, type Game } from '../data/games'
-import { GamePicker, Icon, Logo, Tabs } from '../components/ui'
+import { api, session, type Session } from '../api'
+import { GAMES } from '../data/games'
+import { Icon, Logo, Notice, Tabs } from '../components/ui'
 
 type Mode = 'login' | 'register'
 
 /** Prijava in registracija igralca (brez glave aplikacije). */
 export default function LoginPage() {
   const [mode, setMode] = useState<Mode>('login')
-  const [mainGame, setMainGame] = useState<Game>('CS2')
+  const [error, setError] = useState<string>()
   const navigate = useNavigate()
   const reg = mode === 'register'
+
+  // Player & Auth: register/login vrneta par žetonov in podatke igralca
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    try {
+      session.set(await api<Session>(`/auth/${reg ? 'register' : 'login'}`, 'POST', { username: f.get('username'), password: f.get('password') }))
+      navigate('/')
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap' }}>
@@ -34,21 +47,12 @@ export default function LoginPage() {
       </section>
 
       <section aria-labelledby="authTitle" style={{ flex: '1 1 440px', maxWidth: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-        <form className="panel stack" style={{ width: '100%', padding: 32, gap: 18 }} onSubmit={(e) => { e.preventDefault(); navigate('/') }}>
+        <form className="panel stack" style={{ width: '100%', padding: 32, gap: 18 }} onSubmit={submit}>
           <Tabs<Mode> label="Način" value={mode} onChange={setMode} items={[{ key: 'login', label: 'Prijava' }, { key: 'register', label: 'Registracija' }]} />
           <h2 id="authTitle" className="cond h2">{reg ? 'Ustvari igralski račun' : 'Dobrodošel nazaj'}</h2>
-          {reg && <label className="field">Vzdevek<input required placeholder="npr. NovaStrike" autoComplete="nickname" /></label>}
-          <label className="field">E-pošta<input required type="email" placeholder="ime@student.um.si" autoComplete="email" /></label>
-          <label className="field">Geslo<input required type="password" minLength={8} placeholder="vsaj 8 znakov" autoComplete={reg ? 'new-password' : 'current-password'} /></label>
-          {reg && (
-            <>
-              <span className="field">Glavna igra</span>
-              <GamePicker value={mainGame} onChange={setMainGame} />
-              <label className="row small" style={{ color: 'var(--text-soft)', gap: 10 }}>
-                <input required type="checkbox" style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />Strinjam se s pravili turnirjev
-              </label>
-            </>
-          )}
+          <label className="field">Uporabniško ime<input name="username" required minLength={3} placeholder="npr. NovaStrike" autoComplete="username" /></label>
+          <label className="field">Geslo<input name="password" required type="password" minLength={8} placeholder="vsaj 8 znakov" autoComplete={reg ? 'new-password' : 'current-password'} /></label>
+          <Notice error={error} />
           <button className="btn" style={{ padding: 15, fontSize: 17 }}>{reg ? 'Ustvari račun' : 'Prijava v areno'}</button>
         </form>
       </section>
