@@ -42,5 +42,22 @@ services:
       resources:
         limits: { cpus: "0.5", memory: 256M }
 
+  gateway:
+    build: ./01-Gateway
+    restart: unless-stopped
+    ports:
+      - "8080:8080"   # edina vstopna točka za Frontend (/api/*)
+    depends_on:
+      tournament-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
 volumes:
   tournament-data:
