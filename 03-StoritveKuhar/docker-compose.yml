@@ -59,5 +59,22 @@ services:
       resources:
         limits: { cpus: "0.5", memory: 256M }
 
+  frontend:
+    build: ./00-Frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"   # nginx: React aplikacija + proxy /api na gateway
+    depends_on:
+      gateway:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
+
 volumes:
   tournament-data:
