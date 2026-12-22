@@ -5,7 +5,7 @@ import { ICONS, gameInfo } from '../data/games'
 import { useTeams } from '../teams'
 import { Bracket } from '../components/Bracket'
 import { TournamentFields } from '../components/TournamentFields'
-import { Crest, Dialog, Icon, Notice, StatusBadge } from '../components/ui'
+import { Crest, DeleteDialog, Dialog, HeroBackground, Icon, Notice, StatusBadge } from '../components/ui'
 
 /** Podrobnosti turnirja: dejanja organizatorja, prijavljene ekipe in bracket. */
 export default function TournamentDetailPage() {
@@ -20,7 +20,7 @@ export default function TournamentDetailPage() {
   const t = tournament.data
   const started = t?.status === 'IN_PROGRESS' || t?.status === 'FINISHED'
   const bracket = useApi<BracketMatch[]>(started ? `/tournaments/${id}/bracket` : null)
-  const eloOf = useElo(t?.game)
+  const { eloOf } = useElo(t?.game)
 
   if (!t) return <main className="wrap"><Link to="/turnirji" className="link-back">← Vsi turnirji</Link><Notice error={tournament.error} loading /></main>
 
@@ -52,12 +52,22 @@ export default function TournamentDetailPage() {
     await run(() => api(`/tournaments/${id}`, 'PUT', body))
   }
 
+  async function remove() {
+    try {
+      await api(`/tournaments/${id}`, 'DELETE')
+      navigate('/turnirji')
+    } catch (e) {
+      setDialog(null)
+      setActionError((e as Error).message)
+    }
+  }
+
   return (
     <main className="wrap">
       <Link to="/turnirji" className="link-back">← Vsi turnirji</Link>
 
       <section aria-labelledby="tname" className="panel vs-hero row wrap-row" style={{ gap: 24 }}>
-        <svg className="bg" viewBox="0 0 1200 260" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H560 L460 260 H0 Z" fill="#FF7A1A" fillOpacity="0.08" /></svg>
+        <HeroBackground />
         <span className="crest" style={{ position: 'relative', width: 120, height: 120, borderRadius: 28, background: g.bg, border: `3px solid ${g.fg}`, color: g.fg }}>
           <Icon d={g.icon} size={64} stroke={1.5} />
         </span>
@@ -89,7 +99,7 @@ export default function TournamentDetailPage() {
               <span className="cond" style={{ width: 26, fontSize: 22, color: 'var(--accent)' }}>{r.seed ?? '–'}</span>
               <Crest name={nameOf(r.teamId)} size={40} />
               <span style={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                <b>{nameOf(r.teamId)}</b><span className="tiny muted">{eloOf(r.teamId) ?? '–'} Elo</span>
+                <b>{nameOf(r.teamId)}</b><span className="tiny muted">{eloOf(r.teamId)} Elo</span>
               </span>
               {t.status === 'REGISTRATION' && <button className="btn-ghost btn-sm" aria-label={`Odjavi ${nameOf(r.teamId)}`}
                 onClick={() => run(() => api(`/tournaments/${id}/registrations/${r.teamId}`, 'DELETE'))}>Odjavi</button>}
@@ -129,13 +139,7 @@ export default function TournamentDetailPage() {
         </Dialog>
       )}
       {dialog === 'delete' && (
-        <Dialog title="Izbrišem turnir?" role="alertdialog" onClose={() => setDialog(null)}>
-          <p className="muted" style={{ margin: 0 }}>{t.name} in vse prijave bodo trajno izbrisani.</p>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn-ghost" onClick={() => setDialog(null)}>Prekliči</button>
-            <button className="btn-danger" onClick={() => api(`/tournaments/${id}`, 'DELETE').then(() => navigate('/turnirji'), (e: Error) => { setDialog(null); setActionError(e.message) })}>Izbriši</button>
-          </div>
-        </Dialog>
+        <DeleteDialog title="Izbrišem turnir?" text={`${t.name} in vse prijave bodo trajno izbrisani.`} onDelete={remove} onClose={() => setDialog(null)} />
       )}
     </main>
   )

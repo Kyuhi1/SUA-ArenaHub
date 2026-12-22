@@ -144,6 +144,16 @@ export function useApi<T>(path: string | null) {
 /** Datum v slovenski obliki (22. 12. 2026). */
 export const date = (iso: string) => new Date(iso).toLocaleDateString('sl-SI')
 
+/** Čas konca tekme ali njen termin. */
+export function matchTime(m: Match) {
+  if (m.completed_at) return `Končano ${new Date(m.completed_at).toLocaleString('sl-SI')}`
+  if (m.scheduled_at) return new Date(m.scheduled_at).toLocaleString('sl-SI')
+  return 'Termin še ni dogovorjen'
+}
+
+/** Rezultat tekme ali "vs", če še ni odigrana. */
+export const matchScore = (m: Match) => (m.score_a === null ? 'vs' : `${m.score_a} : ${m.score_b}`)
+
 /** Telo zahteve Tournament Service iz obrazca s polji TournamentFields. */
 export function tournamentForm(form: HTMLFormElement) {
   const f = new FormData(form)
@@ -158,9 +168,9 @@ export function tournamentForm(form: HTMLFormElement) {
 /** Kratek prikaz ID-ja, ko ime ni znano ("a000…01"). */
 export const shortId = (id: string) => `${id.slice(0, 4)}…${id.slice(-2)}`
 
-/** Elo ekip za igro iz Rating Service (entity_id → rating); eloOf.reload() ga osveži po končani tekmi. */
+/** Elo ekip za igro iz Rating Service; reload() ga osveži po končani tekmi. */
 export function useElo(game: string | undefined) {
   const { data, reload } = useApi<LeaderboardEntry[]>(game ? `/leaderboards?game=${encodeURIComponent(game)}&limit=500` : null)
-  const map = new Map((data ?? []).map((e) => [e.entity_id, e]))
-  return Object.assign((teamId: string | null | undefined) => (teamId ? map.get(teamId)?.rating : undefined), { reload })
+  const eloOf = (teamId: string) => data?.find((e) => e.entity_id === teamId)?.rating ?? '–'
+  return { eloOf, reload }
 }

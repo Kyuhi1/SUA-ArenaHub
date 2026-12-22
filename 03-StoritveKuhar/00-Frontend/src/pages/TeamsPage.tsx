@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api, session, shortId, useElo, type Invitation, type Member, type Player } from '../api'
 import { ICONS, gameInfo, type Game } from '../data/games'
 import { useTeams } from '../teams'
-import { Crest, Dialog, GamePicker, GameTabs, GameIcon, Icon, Notice, PageHead } from '../components/ui'
+import { Crest, DeleteDialog, Dialog, GamePicker, GameTabs, GameIcon, Icon, Notice, PageHead } from '../components/ui'
 
 const ROLES: Record<Member['role'], string> = { CAPTAIN: 'Kapetan', PLAYER: 'Igralec', SUBSTITUTE: 'Rezerva' }
 
@@ -20,7 +20,7 @@ export default function TeamsPage() {
 
   const list = teams.filter((t) => (game === 'ALL' || t.game === game) && t.name.toLowerCase().includes(query.toLowerCase()))
   const sel = teams.find((t) => t.id === selId) ?? mine[0] ?? teams[0]
-  const eloOf = useElo(sel?.game)
+  const { eloOf } = useElo(sel?.game)
   const captain = sel?.members.some((m) => m.playerId === me && m.role === 'CAPTAIN')
 
   // vsako dejanje: klic Team Service, nato osvežitev ekip ali prikaz napake
@@ -41,17 +41,31 @@ export default function TeamsPage() {
     const body = { name: f.get('name'), maxSize: Number(f.get('maxSize')) }
     const edit = dialog === 'edit'
     setDialog(null)
-    await run(() => edit
-      ? api(`/teams/${sel!.id}`, 'PUT', body)
-      : api<{ id: string }>('/teams', 'POST', { ...body, game: formGame, captainPlayerId: me }).then((t) => setSelId(t.id)))
+    await run(async () => {
+      if (edit) {
+        await api(`/teams/${sel!.id}`, 'PUT', body)
+      } else {
+        const team = await api<{ id: string }>('/teams', 'POST', { ...body, game: formGame, captainPlayerId: me })
+        setSelId(team.id)
+      }
+    })
+  }
+
+  function deleteTeam() {
+    setDialog(null)
+    setSelId(undefined)
+    run(() => api(`/teams/${sel!.id}`, 'DELETE'))
   }
 
   async function invite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    let inv: Invitation | undefined
-    await run(async () => { inv = await api<Invitation>(`/teams/${sel!.id}/invitations`, 'POST', { playerId: f.get('playerId'), role: f.get('role') }) })
-    if (inv) setMessage({ info: `Povabilo poslano. ID povabila za igralca: ${inv.id}` })
+    try {
+      const inv = await api<Invitation>(`/teams/${sel!.id}/invitations`, 'POST', { playerId: f.get('playerId'), role: f.get('role') })
+      setMessage({ info: `Povabilo poslano. ID povabila za igralca: ${inv.id}` })
+    } catch (err) {
+      setMessage({ error: (err as Error).message })
+    }
   }
 
   function answer(e: FormEvent<HTMLFormElement>) {
@@ -72,8 +86,7 @@ export default function TeamsPage() {
         <button className="btn-ghost btn-sm" value="decline">Zavrni</button>
         <button className="btn btn-sm" value="accept">Sprejmi</button>
       </form>
-      <Notice error={message.error ?? error} />
-      {message.info && <p role="status" className="panel pad" style={{ margin: 0, color: 'var(--ok)' }}>{message.info}</p>}
+      <Notice error={message.error ?? error} info={message.info} />
 
       <div className="split">
         <section aria-label="Seznam ekip" className="stack side">
@@ -103,7 +116,7 @@ export default function TeamsPage() {
               <div className="stack" style={{ flex: '1 1 260px', gap: 6 }}>
                 <span className="row small" style={{ gap: 6, fontWeight: 700, color: gameInfo(sel.game).fg }}><GameIcon game={sel.game} size={18} />{gameInfo(sel.game).name}</span>
                 <h2 id="tdetail" className="cond" style={{ margin: 0, fontSize: 40 }}>{sel.name}</h2>
-                <span className="muted">{eloOf(sel.id) ?? '–'} Elo · zmage / porazi {sel.wins} / {sel.losses}</span>
+                <span className="muted">{eloOf(sel.id)} Elo · zmage / porazi {sel.wins} / {sel.losses}</span>
               </div>
               {captain && <div className="row"><button className="btn-ghost btn-sm" onClick={() => setDialog('edit')}>Uredi</button><button className="btn-danger btn-sm" onClick={() => setDialog('delete')}>Izbriši</button></div>}
             </div>
@@ -166,13 +179,7 @@ export default function TeamsPage() {
         </Dialog>
       )}
       {dialog === 'delete' && sel && (
-        <Dialog title="Razpustim ekipo?" role="alertdialog" onClose={() => setDialog(null)}>
-          <p className="muted" style={{ margin: 0 }}>Ekipa {sel.name} bo izbrisana, člani pa odstranjeni.</p>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn-ghost" onClick={() => setDialog(null)}>Prekliči</button>
-            <button className="btn-danger" onClick={() => { setDialog(null); setSelId(undefined); run(() => api(`/teams/${sel.id}`, 'DELETE')) }}>Izbriši</button>
-          </div>
-        </Dialog>
+        <DeleteDialog title="Razpustim ekipo?" text={`Ekipa ${sel.name} bo izbrisana, člani pa odstranjeni.`} onDelete={deleteTeam} onClose={() => setDialog(null)} />
       )}
     </main>
   )

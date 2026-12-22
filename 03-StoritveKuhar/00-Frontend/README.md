@@ -36,6 +36,7 @@ src/
   components/
     Layout.tsx        # glava z menijem, zahteva prijavo
     Bracket.tsx       # bracket po krogih
+    MatchDetail.tsx   # podrobnosti tekme: termin, rezultat, spor
     TournamentFields.tsx  # polja obrazca turnirja
     ui.tsx            # ikone, značke, grbi, zavihki, modalna okna, sporočila
   data/

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, date, session, useApi, type GameAccount, type Player } from '../api'
 import { useTeams } from '../teams'
-import { Crest, GameIcon, Notice } from '../components/ui'
+import { Crest, GameIcon, HeroBackground, Notice } from '../components/ui'
 
 /** Profil igralca: urejanje podatkov, igralni računi, moje ekipe in odjava. */
 export default function ProfilePage() {
@@ -46,7 +46,7 @@ export default function ProfilePage() {
   return (
     <main className="wrap">
       <section aria-labelledby="pname" className="panel vs-hero row wrap-row" style={{ gap: 28 }}>
-        <svg className="bg" viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H520 L430 240 H0 Z" fill="#FF7A1A" fillOpacity="0.08" /></svg>
+        <HeroBackground />
         <span style={{ position: 'relative' }}><Crest name={p?.displayName ?? me.username} size={120} mine /></span>
         <div className="stack" style={{ position: 'relative', flex: '1 1 320px', gap: 8 }}>
           <span className="tiny" style={{ fontWeight: 700, letterSpacing: 2, color: 'var(--accent-soft)' }}>{me.role === 'ADMIN' ? 'ADMINISTRATOR' : 'IGRALEC'} · @{me.username}</span>
@@ -58,8 +58,7 @@ export default function ProfilePage() {
           <div className="inset"><div className="cond" style={{ fontSize: 30 }}>{accounts.data?.length ?? '–'}</div><div className="tiny muted">računi</div></div>
         </div>
       </section>
-      <Notice error={message.error ?? player.error} />
-      {message.info && <p role="status" className="panel pad" style={{ margin: 0, color: 'var(--ok)' }}>{message.info}</p>}
+      <Notice error={message.error ?? player.error} info={message.info} />
 
       <div className="split">
         <div className="stack main" style={{ gap: 24 }}>
