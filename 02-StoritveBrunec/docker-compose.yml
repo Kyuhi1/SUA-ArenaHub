@@ -29,6 +29,12 @@ services:
       DB_PASSWORD: ${MATCH_DB_PASSWORD:-match}
       SEED_DATA: ${SEED_DATA:-true}
       MATCH_COMPLETED_SUBSCRIBERS: ${MATCH_COMPLETED_SUBSCRIBERS:-http://rating-service:8000/v1/events/match-completed,http://tournament-service:8080/v1/events/match-completed}
+      PLAYER_AUTH_JWK_SET_URI: ${PLAYER_AUTH_JWK_SET_URI:-http://player-auth-service:8080/.well-known/jwks.json}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://arenahub:arenahub@rabbitmq:5672/%2F}
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8002:8000"
     depends_on:
@@ -72,6 +78,12 @@ services:
       DB_USER: ${RATING_DB_USER:-rating}
       DB_PASSWORD: ${RATING_DB_PASSWORD:-rating}
       SEED_DATA: ${SEED_DATA:-true}
+      PLAYER_AUTH_JWK_SET_URI: ${PLAYER_AUTH_JWK_SET_URI:-http://player-auth-service:8080/.well-known/jwks.json}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://arenahub:arenahub@rabbitmq:5672/%2F}
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8003:8000"
     depends_on:
@@ -86,6 +98,53 @@ services:
       resources:
         limits: { cpus: "0.5", memory: 256M }
 
+  brunec-log-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: log
+      POSTGRES_USER: ${BRUNEC_LOG_DB_USER:-log}
+      POSTGRES_PASSWORD: ${BRUNEC_LOG_DB_PASSWORD:-log}
+    volumes:
+      - brunec-log-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    ports:
+      - "5437:5432"
+
+  brunec-log-service:
+    build: ./03-LogService
+    restart: unless-stopped
+    environment:
+      DB_HOST: brunec-log-db
+      DB_NAME: log
+      DB_USER: ${BRUNEC_LOG_DB_USER:-log}
+      DB_PASSWORD: ${BRUNEC_LOG_DB_PASSWORD:-log}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://arenahub:arenahub@rabbitmq:5672/%2F}
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
+    ports:
+      - "8004:8000"
+    depends_on:
+      brunec-log-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
 volumes:
   match-data:
   rating-data:
+  brunec-log-data:

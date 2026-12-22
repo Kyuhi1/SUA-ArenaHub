@@ -1,7 +1,7 @@
 # Match Service
 
 **Lastnik:** Tilen Brunec
-**Tehnologije:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 17
+**Tehnologije:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 17, PyJWT, RabbitMQ (pika)
 **Port:** 8000 v Dockerju, 8002 na hostu
 **OpenAPI:** `/openapi.json`, Swagger UI: `/docs`
 
@@ -28,6 +28,11 @@ Statusi: `SCHEDULED → READY → IN_PROGRESS → AWAITING_CONFIRMATION → COMP
 | POST | `/v1/matches/{id}/disputes/{dispute_id}/resolve` | odločitev admina (rezultat ali ponovna tekma) |
 | POST | `/v1/matches/{id}/forfeit` | forfeit ob zamudi |
 | GET | `/health` | stanje |
+
+## Avtentikacija, beleženje in heartbeat
+- **JWT:** vsi endpointi razen `/health`, `/docs`, `/openapi.json` in `POST /v1/matches` (kliče ga Tournament Service brez žetona) zahtevajo `Authorization: Bearer <token>` (RS256, ključ iz `PLAYER_AUTH_JWK_SET_URI`). Neveljaven ali potekel žeton → `401` `{"detail": "..."}`.
+- **Logi:** `app/monitoring.py` prevzame ali ustvari `X-Correlation-ID`, ga vrne v odgovoru in ga skupaj s prejetim žetonom posreduje v `MatchCompleted`, zabeleži vsako zahtevo in dogodke ter loge pošlje v RabbitMQ (`brunec.logs` → `brunec.logging` in skupni `arenahub.logs`).
+- **Heartbeat:** vsakih 30 s na naslove `HEARTBEAT_URL_*` pod imenom `MatchService`.
 
 ## Dogodki
 Objavi `MatchCompleted` (HTTP POST na URL-je iz `MATCH_COMPLETED_SUBSCRIBERS`).

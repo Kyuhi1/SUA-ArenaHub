@@ -1,7 +1,7 @@
 # Rating Service
 
 **Lastnik:** Tilen Brunec
-**Tehnologije:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 17
+**Tehnologije:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 17, PyJWT, RabbitMQ (pika)
 **Port:** 8000 v Dockerju, 8003 na hostu
 **OpenAPI:** `/openapi.json`, Swagger UI: `/docs`
 
@@ -33,7 +33,12 @@ Izračun Elo ratinga ekip in igralcev ločeno po igri ter vzdrževanje sezonskih
 | POST | `/v1/ratings/decay` | decay ob neaktivnosti |
 | GET | `/health` | stanje |
 
+## Avtentikacija, beleženje in heartbeat
+- **JWT:** vsi endpointi razen `/health`, `/docs`, `/openapi.json` in `GET /v1/ratings` (seeding v Tournament Service brez žetona) zahtevajo `Authorization: Bearer <token>` (RS256, ključ iz `PLAYER_AUTH_JWK_SET_URI`). Neveljaven ali potekel žeton → `401` `{"detail": "..."}`.
+- **Logi:** `app/monitoring.py` prevzame ali ustvari `X-Correlation-ID`, ga vrne v odgovoru, zabeleži vsako zahtevo in dogodke ter loge pošlje v RabbitMQ (`brunec.logs` → `brunec.logging` in skupni `arenahub.logs`).
+- **Heartbeat:** vsakih 30 s na naslove `HEARTBEAT_URL_*` pod imenom `RatingService`.
+
 ## Dogodki
-Posluša `MatchCompleted` (Match Service).
+Posluša `MatchCompleted` (Match Service); dogodek mora vsebovati žeton, ki ga Match posreduje iz prejete zahteve.
 
 Podrobnosti, zagon in primeri: [skupni README](../README.md).
