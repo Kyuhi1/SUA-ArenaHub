@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .auth import require_jwt
 from .db import Base, engine, get_db
 from .events import publish_match_completed
-from .monitoring import log, log_requests
+from .monitoring import log, log_requests, start_monitoring
 from .seed import seed
 from .logic import (
     complete_match,
@@ -38,6 +38,7 @@ from .schemas import (
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     seed()
+    start_monitoring()
     yield
 
 

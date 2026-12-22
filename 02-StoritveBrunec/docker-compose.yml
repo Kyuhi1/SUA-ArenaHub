@@ -31,6 +31,7 @@ services:
       MATCH_COMPLETED_SUBSCRIBERS: ${MATCH_COMPLETED_SUBSCRIBERS:-http://rating-service:8000/v1/events/match-completed,http://tournament-service:8080/v1/events/match-completed}
       PLAYER_AUTH_JWK_SET_URI: ${PLAYER_AUTH_JWK_SET_URI:-http://player-auth-service:8080/.well-known/jwks.json}
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://arenahub:arenahub@rabbitmq:5672/%2F}
     ports:
       - "8002:8000"
     depends_on:
