@@ -10,10 +10,12 @@ import TeamsPage from './pages/TeamsPage'
 import MatchesPage from './pages/MatchesPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import ProfilePage from './pages/ProfilePage'
+import StatusPage from './pages/StatusPage'
 import LoginPage from './pages/LoginPage'
 
 const router = createBrowserRouter([
   { path: '/prijava', element: <LoginPage /> },
+  { path: '/status', element: <StatusPage /> },
   {
     element: <Layout />,
     children: [

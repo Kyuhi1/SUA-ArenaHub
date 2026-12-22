@@ -9,6 +9,7 @@ const NAV = [
   { to: '/ekipe', label: 'Ekipe' },
   { to: '/tekme', label: 'Tekme' },
   { to: '/lestvice', label: 'Lestvice' },
+  { to: '/status', label: 'Status' },
 ]
 
 /** Skupna postavitev: glava z menijem in vsebina strani; brez prijave preusmeri na /prijava. */

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, session, type Session } from '../api'
 import { GAMES } from '../data/games'
 import { Icon, Logo, Notice, Tabs } from '../components/ui'
@@ -54,6 +54,7 @@ export default function LoginPage() {
           <label className="field">Geslo<input name="password" required type="password" minLength={8} placeholder="vsaj 8 znakov" autoComplete={reg ? 'new-password' : 'current-password'} /></label>
           <Notice error={error} />
           <button className="btn" style={{ padding: 15, fontSize: 17 }}>{reg ? 'Ustvari račun' : 'Prijava v areno'}</button>
+          <Link to="/status" className="small">Stanje storitev</Link>
         </form>
       </section>
     </div>

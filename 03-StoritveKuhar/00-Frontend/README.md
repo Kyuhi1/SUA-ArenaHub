@@ -23,6 +23,7 @@ Spletni uporabniški vmesnik ArenaHub v temi "Lobby Versus". Komunicira izključ
 | `/ekipe` | Ekipe, zasedba, vloge, zaklep, povabila (po ID-ju igralca/povabila) | Team, Player & Auth |
 | `/tekme` | Termin, začetek, rezultat, spor | Match (→ Rating) |
 | `/lestvice` | Lestvica po igri, zgodovina ratinga | Rating |
+| `/status` | Stanje storitev (tudi brez prijave) | Status Monitor v oblaku |
 | `/profil` | Profil, igralni računi (Riot/Steam), moje ekipe, odjava | Player & Auth, Team |
 
 ## Struktura
@@ -65,3 +66,5 @@ docker compose up -d --build frontend
 ```
 
 Aplikacija je na http://localhost:3000.
+
+Naslov Status Monitorja za stran `/status` pride iz `HEARTBEAT_URL_KUHAR` (`03-StoritveKuhar/.env`). Vgradi se ob gradnji, zato po spremembi znova zgradi sliko. Pri `npm run dev` ga nastavi z `VITE_HEARTBEAT_URL`.
