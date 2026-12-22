@@ -1,3 +1,4 @@
+using ArenaHub.Heartbeat;
 using ArenaHub.Logging;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -14,6 +15,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<LogQueue>();
 builder.Services.AddSingleton<ILoggerProvider, RabbitMqLoggerProvider>();
 builder.Services.AddHostedService<LogSender>();
+
+builder.Services.AddHostedService<HeartbeatSender>(); // javlja stanje v Status Monitor
 
 // API: controllerji, napake v obliki ProblemDetails (RFC 9457) in pogodba OpenAPI.
 builder.Services.AddControllers();

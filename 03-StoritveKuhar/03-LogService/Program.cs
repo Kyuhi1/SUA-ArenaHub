@@ -1,3 +1,4 @@
+using ArenaHub.Heartbeat;
 using LogService;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -11,6 +12,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<LogDb>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("LogDb")));
 builder.Services.AddHealthChecks().AddDbContextCheck<LogDb>();
+builder.Services.AddHostedService<HeartbeatSender>(); // javlja stanje v Status Monitor
 
 var app = builder.Build();
 
