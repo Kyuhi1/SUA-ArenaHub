@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace TournamentService.Clients;
@@ -12,31 +11,34 @@ public record TeamRating(
     [property: JsonPropertyName("rating")] double Rating);
 
 /// <summary>Klient za Rating Service (Tilen Brunec), pogodba: GET /v1/ratings?game=&amp;teamIds={uuid},{uuid}.</summary>
-public class RatingClient(HttpClient http)
+public class RatingClient
 {
+    private readonly HttpClient http;
+
+    public RatingClient(HttpClient http)
+    {
+        this.http = http;
+    }
+
     /// <summary>
     /// Vrne slovar teamId → rating za podane ekipe (Rating Service za neznane ekipe vrne 1000).
     /// Ob izpadu storitve ali zavrnjeni zahtevi vrže <see cref="ServiceUnavailableException"/>.
     /// </summary>
-    public async Task<Dictionary<Guid, double>> GetRatings(string game, IEnumerable<Guid> teamIds, CancellationToken ct)
+    public async Task<Dictionary<Guid, double>> GetRatings(string game, List<Guid> teamIds)
     {
         try
         {
-            var url = $"v1/ratings?game={Uri.EscapeDataString(game)}&teamIds={Uri.EscapeDataString(string.Join(',', teamIds))}";
-            var ratings = await http.GetFromJsonAsync<List<TeamRating>>(url, ct) ?? [];
+            string url = $"v1/ratings?game={Uri.EscapeDataString(game)}&teamIds={string.Join(",", teamIds)}";
+            List<TeamRating>? ratings = await http.GetFromJsonAsync<List<TeamRating>>(url);
 
-            // zanka namesto ToDictionary: podvojen ID v tujem odgovoru ne sme povzročiti 500
-            var result = new Dictionary<Guid, double>();
-            foreach (var r in ratings) result[r.EntityId] = r.Rating;
+            Dictionary<Guid, double> result = new Dictionary<Guid, double>();
+            foreach (TeamRating rating in ratings!)
+            {
+                result[rating.EntityId] = rating.Rating;
+            }
             return result;
         }
-        // če je zahtevo prekinil naš odjemalec, to ni izpad Rating Service
-        catch (Exception e) when (!ct.IsCancellationRequested
-                                  && e is HttpRequestException      // ni povezave ali odgovor ni 2xx
-                                      or TaskCanceledException     // časovna omejitev
-                                      or JsonException             // neveljaven JSON
-                                      or NotSupportedException     // odgovor ni JSON
-                                      or InvalidOperationException) // naslov storitve ni nastavljen
+        catch (Exception e)
         {
             throw new ServiceUnavailableException("Rating Service", e);
         }

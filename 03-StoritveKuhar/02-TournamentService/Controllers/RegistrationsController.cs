@@ -11,9 +11,19 @@ namespace TournamentService.Controllers;
 [ApiController]
 [Route("v1/tournaments/{tournamentId:guid}/registrations")]
 [Produces("application/json")]
-public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<RegistrationsController> logger)
-    : ApiControllerBase
+public class RegistrationsController : ApiControllerBase
 {
+    private readonly TournamentDb db;
+    private readonly TeamClient teams;
+    private readonly ILogger<RegistrationsController> logger;
+
+    public RegistrationsController(TournamentDb db, TeamClient teams, ILogger<RegistrationsController> logger)
+    {
+        this.db = db;
+        this.teams = teams;
+        this.logger = logger;
+    }
+
     /// <summary>Prijavljene ekipe turnirja v vrstnem redu prijave.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -40,12 +50,11 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-    public async Task<ActionResult<RegistrationResponse>> Register(
-        Guid tournamentId, RegisterTeamRequest request, CancellationToken ct)
+    public async Task<ActionResult<RegistrationResponse>> Register(Guid tournamentId, RegisterTeamRequest request)
     {
         var tournament = await db.Tournaments.Include(t => t.Registrations)
-            .FirstOrDefaultAsync(t => t.Id == tournamentId, ct);
-        if (tournament is null) return TournamentNotFound(tournamentId);
+            .FirstOrDefaultAsync(t => t.Id == tournamentId);
+        if (tournament == null) return TournamentNotFound(tournamentId);
 
         // Najprej lokalna pravila, da Team Service ne kličemo po nepotrebnem.
         if (tournament.Status != TournamentStatus.REGISTRATION)
@@ -60,7 +69,7 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
         TeamRoster? team;
         try
         {
-            team = await teams.GetRoster(request.TeamId, ct);
+            team = await teams.GetRoster(request.TeamId);
         }
         catch (UnauthorizedAccessException)
         {
@@ -74,14 +83,14 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
                 title: "Team Service ni dosegljiv", detail: "Prijava trenutno ni mogoča, poskusi znova kasneje.");
         }
 
-        if (team is null)
+        if (team == null)
             return Unprocessable($"Ekipa {request.TeamId} ne obstaja.");
         if (Games.Normalize(team.Game) != tournament.Game)
             return Unprocessable($"Ekipa igra {Games.Normalize(team.Game)}, turnir pa {tournament.Game}.");
 
         var registration = new Registration { TournamentId = tournamentId, TeamId = request.TeamId };
         db.Registrations.Add(registration);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync();
 
         return CreatedAtAction(nameof(GetAll), new { tournamentId }, registration.ToResponse());
     }
@@ -94,12 +103,12 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
     public async Task<IActionResult> Unregister(Guid tournamentId, Guid teamId)
     {
         var tournament = await db.Tournaments.FindAsync(tournamentId);
-        if (tournament is null) return TournamentNotFound(tournamentId);
+        if (tournament == null) return TournamentNotFound(tournamentId);
         if (tournament.Status != TournamentStatus.REGISTRATION)
             return StateConflict("Odjava je mogoča samo v stanju REGISTRATION.");
 
         var registration = await db.Registrations.FindAsync(tournamentId, teamId);
-        if (registration is null)
+        if (registration == null)
             return Problem(statusCode: StatusCodes.Status404NotFound,
                 title: "Prijava ne obstaja", detail: $"Ekipa {teamId} ni prijavljena na ta turnir.");
 

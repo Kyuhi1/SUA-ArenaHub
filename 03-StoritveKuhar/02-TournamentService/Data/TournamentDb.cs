@@ -4,11 +4,15 @@ using TournamentService.Models;
 namespace TournamentService.Data;
 
 /// <summary>Podatkovni kontekst Tournament Service (lastna baza tournament-db).</summary>
-public class TournamentDb(DbContextOptions<TournamentDb> options) : DbContext(options)
+public class TournamentDb : DbContext
 {
-    public DbSet<Tournament> Tournaments => Set<Tournament>();
-    public DbSet<Registration> Registrations => Set<Registration>();
-    public DbSet<BracketMatch> BracketMatches => Set<BracketMatch>();
+    public DbSet<Tournament> Tournaments { get; set; }
+    public DbSet<Registration> Registrations { get; set; }
+    public DbSet<BracketMatch> BracketMatches { get; set; }
+
+    public TournamentDb(DbContextOptions<TournamentDb> options) : base(options)
+    {
+    }
 
     /// <summary>Omejitve stolpcev in sestavljeni ključi, ki pravila uveljavijo že v bazi.</summary>
     protected override void OnModelCreating(ModelBuilder model)

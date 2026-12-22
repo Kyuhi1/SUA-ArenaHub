@@ -4,8 +4,8 @@ namespace TournamentService.Models;
 public class Tournament
 {
     public Guid Id { get; set; }
-    public required string Name { get; set; }
-    public required string Game { get; set; }
+    public string Name { get; set; } = "";
+    public string Game { get; set; } = "";
     public int MinTeams { get; set; }
     public int MaxTeams { get; set; }
     public DateTimeOffset RegistrationDeadline { get; set; }

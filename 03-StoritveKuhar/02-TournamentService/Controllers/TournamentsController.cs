@@ -10,22 +10,22 @@ namespace TournamentService.Controllers;
 [ApiController]
 [Route("v1/tournaments")]
 [Produces("application/json")]
-public class TournamentsController(TournamentDb db) : ApiControllerBase
+public class TournamentsController : ApiControllerBase
 {
-    // Dovoljeni ročni prehodi stanj; IN_PROGRESS nastavi start, FINISHED dogodek MatchCompleted.
-    private static readonly Dictionary<TournamentStatus, TournamentStatus[]> AllowedTransitions = new()
+    private readonly TournamentDb db;
+
+    public TournamentsController(TournamentDb db)
     {
-        [TournamentStatus.DRAFT] = [TournamentStatus.REGISTRATION, TournamentStatus.CANCELLED],
-        [TournamentStatus.REGISTRATION] = [TournamentStatus.CANCELLED],
-    };
+        this.db = db;
+    }
 
     /// <summary>Seznam turnirjev, po želji filtriran po stanju in igri (najnovejši prvi).</summary>
     [HttpGet]
     public async Task<List<TournamentResponse>> GetAll(TournamentStatus? status, string? game)
     {
         var query = db.Tournaments.AsNoTracking();
-        if (status is not null) query = query.Where(t => t.Status == status);
-        if (game is not null) query = query.Where(t => t.Game == Games.Normalize(game));
+        if (status != null) query = query.Where(t => t.Status == status);
+        if (game != null) query = query.Where(t => t.Game == Games.Normalize(game));
 
         var tournaments = await query.OrderByDescending(t => t.CreatedAt).ToListAsync();
         return tournaments.Select(t => t.ToResponse()).ToList();
@@ -37,7 +37,7 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
     public async Task<ActionResult<TournamentResponse>> GetById(Guid id)
     {
         var tournament = await db.Tournaments.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
-        if (tournament is null) return TournamentNotFound(id);
+        if (tournament == null) return TournamentNotFound(id);
         return tournament.ToResponse();
     }
 
@@ -47,7 +47,7 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<TournamentResponse>> Create(TournamentRequest request)
     {
-        var tournament = new Tournament { Name = request.Name, Game = request.Game };
+        var tournament = new Tournament();
         request.ApplyTo(tournament);
 
         db.Tournaments.Add(tournament);
@@ -64,7 +64,7 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
     public async Task<ActionResult<TournamentResponse>> Update(Guid id, TournamentRequest request)
     {
         var tournament = await db.Tournaments.FindAsync(id);
-        if (tournament is null) return TournamentNotFound(id);
+        if (tournament == null) return TournamentNotFound(id);
         if (tournament.Status != TournamentStatus.DRAFT)
             return StateConflict("Turnir lahko urejaš samo v stanju DRAFT.");
 
@@ -81,11 +81,15 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
     public async Task<ActionResult<TournamentResponse>> ChangeStatus(Guid id, ChangeStatusRequest request)
     {
         var tournament = await db.Tournaments.FindAsync(id);
-        if (tournament is null) return TournamentNotFound(id);
+        if (tournament == null) return TournamentNotFound(id);
 
-        if (!AllowedTransitions.TryGetValue(tournament.Status, out var allowed) || !allowed.Contains(request.Status))
+        // Ročna prehoda stanj; IN_PROGRESS nastavi start, FINISHED dogodek MatchCompleted.
+        bool open = tournament.Status == TournamentStatus.DRAFT && request.Status == TournamentStatus.REGISTRATION;
+        bool cancel = request.Status == TournamentStatus.CANCELLED
+            && (tournament.Status == TournamentStatus.DRAFT || tournament.Status == TournamentStatus.REGISTRATION);
+        if (!open && !cancel)
             return StateConflict($"Prehod {tournament.Status} → {request.Status} ni dovoljen.");
-        if (request.Status == TournamentStatus.REGISTRATION && tournament.RegistrationDeadline <= DateTimeOffset.UtcNow)
+        if (open && tournament.RegistrationDeadline <= DateTimeOffset.UtcNow)
             return StateConflict("Rok prijave je že potekel; najprej ga podaljšaj.");
 
         tournament.Status = request.Status;
@@ -101,8 +105,8 @@ public class TournamentsController(TournamentDb db) : ApiControllerBase
     public async Task<IActionResult> Delete(Guid id)
     {
         var tournament = await db.Tournaments.FindAsync(id);
-        if (tournament is null) return TournamentNotFound(id);
-        if (tournament.Status is not (TournamentStatus.DRAFT or TournamentStatus.CANCELLED))
+        if (tournament == null) return TournamentNotFound(id);
+        if (tournament.Status != TournamentStatus.DRAFT && tournament.Status != TournamentStatus.CANCELLED)
             return StateConflict("Izbrišeš lahko samo turnir v stanju DRAFT ali CANCELLED.");
 
         db.Tournaments.Remove(tournament); // prijave in tekme izbriše baza (ON DELETE CASCADE)
