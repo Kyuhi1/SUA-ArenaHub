@@ -9,18 +9,19 @@ Idejna zasnova: [00-Documentation/00-IdejaProjekta.pdf](00-Documentation/00-Idej
 
 | Član | Storitve | Tehnologije | Mapa |
 |---|---|---|---|
-| Matic Kuhar | Frontend, Frontend API (API Gateway), Tournament Service, Log Service | C# (ASP.NET Core, REST), Vite + React | [03-StoritveKuhar](03-StoritveKuhar/) |
+| Matic Kuhar | Frontend, Frontend API (API Gateway), Tournament Service, Log Service, Status Monitor (v oblaku) | C# (ASP.NET Core, REST), Vite + React | [03-StoritveKuhar](03-StoritveKuhar/) |
 | Tilen Brunec | Match Service, Rating Service | Python, FastAPI | [02-StoritveBrunec](02-StoritveBrunec/) |
 | Patrik Bevc | Player & Auth Service, Team Service | Java, Spring Boot | [01-StoritveBevc](01-StoritveBevc/) |
 
 ## Struktura repozitorija
 
 ```
-00-Documentation/     # idejna zasnova in projektna dokumentacija
+00-Documentation/     # idejna zasnova, navodila za priključitev storitev
 01-StoritveBevc/      # storitve Patrika Bevca
 02-StoritveBrunec/    # storitve Tilna Brunca (+ docker-compose.yml, .env.example)
 03-StoritveKuhar/     # storitve Matica Kuharja (+ docker-compose.yml, .env.example)
-docker-compose.yml    # zagon celotnega sistema (include compose datotek vseh članov)
+docker-compose.yml    # zagon celotnega sistema (include compose datotek vseh članov, RabbitMQ)
+.env.example          # predloga za skupne naslove HEARTBEAT_URL_*
 ```
 
 ## Zagon celotnega sistema (Docker)
@@ -32,29 +33,45 @@ Vse ukaze poganjaj iz **korena repozitorija** (mapa, v kateri je ta README).
    git clone https://github.com/Kyuhi1/SUA-ArenaHub.git
    cd SUA-ArenaHub
    ```
-2. Pripravi `.env` za Player & Auth in Team Service (glej [Okoljske spremenljivke](#okoljske-spremenljivke-env)).
-3. Zgradi in zaženi vse storitve (prvič traja nekaj minut):
+2. Pripravi datoteke `.env` (glej [Okoljske spremenljivke](#okoljske-spremenljivke-env)).
+3. Če ju še nimaš, ustvari ključa JWT za Player & Auth Service (ukaz obstoječa prepiše). Vsak član ima svoja, v Git ju ne dodajaj. Na Windows ukaze zaženi v Git Bash:
+   ```bash
+   mkdir -p 01-StoritveBevc/00-PlayerAuthService/secrets
+   ```
+   ```bash
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out 01-StoritveBevc/00-PlayerAuthService/secrets/jwt-private.pem
+   ```
+   ```bash
+   openssl pkey -in 01-StoritveBevc/00-PlayerAuthService/secrets/jwt-private.pem -pubout -out 01-StoritveBevc/00-PlayerAuthService/secrets/jwt-public.pem
+   ```
+   Na Linuxu dodaj še `chmod 644` za oba ključa, da ju lahko bere uporabnik v vsebniku.
+4. Zgradi in zaženi vse storitve (prvič traja nekaj minut):
    ```bash
    docker compose up --build -d
    ```
-4. Počakaj, da so vse storitve zdrave – v stolpcu STATUS mora pisati `(healthy)`:
+5. Počakaj, da so vse storitve zdrave – v stolpcu STATUS mora pisati `(healthy)`:
    ```bash
    docker compose ps
    ```
-5. Odpri dokumentacijo API-jev (tabela spodaj) in preizkusi operacije. Testni podatki se naložijo samodejno (Player & Auth in Team uporabljata podatke iz Supabase).
-6. Ustavitev: `docker compose down`. Ponastavitev baz na testne podatke: `docker compose down -v`.
+6. Odpri aplikacijo na http://localhost:3000 ali dokumentacijo API-jev (tabela spodaj) in preizkusi operacije. Testni podatki se naložijo samodejno (Player & Auth in Team uporabljata podatke iz Supabase).
+7. Ustavitev: `docker compose down`. Ponastavitev baz na testne podatke: `docker compose down -v`.
 
 ### Okoljske spremenljivke (`.env`)
 
 `.env.example` je predloga, ki pove, katere spremenljivke obstajajo; Docker jo ignorira in upošteva samo datoteko `.env` (ta je v `.gitignore`).
 
-- **Player & Auth in Team Service (Supabase) – obvezno.** Pred prvim zagonom v mapah `01-StoritveBevc/00-PlayerAuthService` in `01-StoritveBevc/01-TeamService` kopiraj `.env.example` v `.env` in vpiši povezavo do Supabase (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`). Brez tega `docker compose up` javi, da `.env` ne obstaja.
+- **Player & Auth in Team Service (Supabase) – obvezno.** Pred prvim zagonom v mapah `01-StoritveBevc/00-PlayerAuthService` in `01-StoritveBevc/01-TeamService` kopiraj `.env.example` v `.env` in vpiši povezavo do Supabase (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`). Brez tega `docker compose up` javi, da `.env` ne obstaja. Vrednosti dobiš pri Patriku. Če storitvi v dnevniku izpisujeta `tenant/user not found`, je projekt v Supabase zaustavljen; Patrik ga obnovi z *Restore*.
+- **Status Monitor – neobvezno.** V korenu kopiraj `.env.example` v `.env`; vsebuje naslove `HEARTBEAT_URL_*`, na katere storitve javljajo svoje stanje. Naslov Status Monitorja za Frontend se vgradi ob gradnji, zato po spremembi uporabi `--build`.
 - **Ostale storitve – neobvezno.** Imajo privzete vrednosti v compose datotekah; `.env` v mapi člana (npr. `03-StoritveKuhar/.env`) jih prepiše.
 
 ### Storitve in naslovi
 
 | Storitev | Dokumentacija API (Swagger / Scalar) | OpenAPI | Baza |
 |---|---|---|---|
+| Frontend | http://localhost:3000 | – | – |
+| API Gateway | http://localhost:8080/scalar | `/openapi/v1.json` | – |
+| RabbitMQ (upravljalni vmesnik) | http://localhost:15672 | – | – |
+| Status Monitor (v oblaku) | https://sua-arenahub.onrender.com/swagger | `/swagger/v1/swagger.json` | Render |
 | Tournament Service | http://localhost:8081/scalar | `/openapi/v1.json` | Docker, `localhost:5433` |
 | Match Service | http://localhost:8002/docs | `/openapi.json` | Docker, `localhost:5434` |
 | Rating Service | http://localhost:8003/docs | `/openapi.json` | Docker, `localhost:5435` |
@@ -80,7 +97,11 @@ Frontend ──► Gateway ──► exchange arenahub.logs (fanout) ──► v
   {"timestamp":"2026-12-22T16:26:04.797Z","level":"INFO","url":"http://...","correlationId":"123","application":"Gateway","message":"GET → 200 (12 ms)"}
   ```
 
-Loge trenutno pošiljajo Frontend, Gateway in Tournament Service. Ostale storitve se priključijo tako, da sporočilo v tej obliki objavijo na exchange `arenahub.logs` (trajen, `fanout`).
+Loge trenutno pošiljajo Frontend, Gateway in Tournament Service. Za ostale storitve glej [navodila za priključitev](00-Documentation/01-PrikljucitevStoritev.md).
+
+### Stanje storitev (Status Monitor)
+
+Storitve vsakih 30 s pošljejo heartbeat na naslove `HEARTBEAT_URL_KUHAR`, `HEARTBEAT_URL_BEVC` in `HEARTBEAT_URL_BRUNEC` (Status Monitor vsakega člana v oblaku). Trenutno stanje je na http://localhost:3000/status, tudi brez prijave. Trenutno javljajo Gateway, Tournament in Log Service; ostale priključiš po [navodilih](00-Documentation/01-PrikljucitevStoritev.md).
 
 ### Skupna pravila podatkov
 
