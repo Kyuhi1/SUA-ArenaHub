@@ -28,7 +28,7 @@ export default function ProfilePage() {
   function saveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    run(() => api('/players/me/profile', 'PUT', { displayName: f.get('displayName'), profilePublic: f.get('public') === 'on' }), 'Profil shranjen.')
+    run(() => api('/players/me/profile', 'PUT', { displayName: f.get('displayName'), profilePublic: f.get('visibility') === 'public' }), 'Profil shranjen.')
   }
 
   function addAccount(e: FormEvent<HTMLFormElement>) {
@@ -66,9 +66,12 @@ export default function ProfilePage() {
             <form aria-labelledby="edit" className="panel pad stack" style={{ gap: 16 }} onSubmit={saveProfile}>
               <h2 id="edit" className="cond h2">Uredi profil</h2>
               <label className="field">Prikazno ime<input name="displayName" required maxLength={80} defaultValue={p.displayName} /></label>
-              <label className="row small" style={{ color: 'var(--text-soft)', gap: 10 }}>
-                <input name="public" type="checkbox" defaultChecked={p.profilePublic} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />Javni profil (soigralci vidijo moje ime)
-              </label>
+              {/* Player & Auth trenutne vidnosti ne vrača, zato jo mora igralec vedno izbrati */}
+              <label className="field">Vidnost profila<select name="visibility" required defaultValue="">
+                <option value="" disabled>Izberi vidnost</option>
+                <option value="public">Javni (soigralci vidijo moje ime)</option>
+                <option value="private">Zasebni</option>
+              </select></label>
               <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn">Shrani spremembe</button></div>
             </form>
           )}
