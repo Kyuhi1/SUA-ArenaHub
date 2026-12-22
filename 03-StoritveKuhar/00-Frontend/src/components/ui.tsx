@@ -45,9 +45,41 @@ export function Crest({ name, game, size = 44, mine = false }: { name: string; g
   )
 }
 
-/** Sporočilo o napaki ali nalaganju (prazno, če ni ničesar za prikaz). */
-export function Notice({ error, loading }: { error?: string | null; loading?: boolean }) {
+/** Modri grb nasprotnika v VS kartici. */
+export function OpponentCrest({ name, size }: { name: string; size: number }) {
+  return (
+    <span className="crest" style={{
+      width: size, height: size, borderRadius: size / 4, fontSize: size * 0.42,
+      background: 'var(--blue-bg)', border: '3px solid var(--blue)', color: 'var(--blue)',
+    }}>{initials(name)}</span>
+  )
+}
+
+/** Poševno ozadje kartice: oranžna leva in po želji modra desna stran. */
+export function HeroBackground({ blue = false, height }: { blue?: boolean; height?: number }) {
+  return (
+    <svg className="bg" viewBox="0 0 1200 360" preserveAspectRatio="none" style={{ height }} aria-hidden="true">
+      <path d="M0 0 H560 L460 360 H0 Z" fill="#FF7A1A" fillOpacity="0.08" />
+      {blue && <path d="M740 0 H1200 V360 H640 Z" fill="#60A5FA" fillOpacity="0.06" />}
+    </svg>
+  )
+}
+
+/** Naslovnica turnirja v barvah igre. */
+export function TournamentCover({ game }: { game: string }) {
+  const g = gameInfo(game)
+  return (
+    <div style={{ position: 'relative', height: 140, background: g.bg, color: g.fg }}>
+      <span style={{ position: 'absolute', right: 18, top: 20, opacity: 0.9 }}><Icon d={g.icon} size={100} stroke={1.4} /></span>
+      <span className="cond" style={{ position: 'absolute', left: 18, bottom: 14, fontSize: 40 }}>{g.short}</span>
+    </div>
+  )
+}
+
+/** Sporočilo o napaki, uspehu ali nalaganju (prazno, če ni ničesar za prikaz). */
+export function Notice({ error, info, loading }: { error?: string; info?: string; loading?: boolean }) {
   if (error) return <p role="alert" className="panel pad" style={{ margin: 0, color: 'var(--danger)', borderColor: 'var(--danger-line)' }}>{error}</p>
+  if (info) return <p role="status" className="panel pad" style={{ margin: 0, color: 'var(--ok)' }}>{info}</p>
   if (loading) return <p className="muted" style={{ margin: 0 }}>Nalagam …</p>
   return null
 }
@@ -123,3 +155,15 @@ export function Dialog({ title, onClose, children, role = 'dialog' }: { title: s
   )
 }
 
+/** Potrditev brisanja. */
+export function DeleteDialog({ title, text, onDelete, onClose }: { title: string; text: string; onDelete: () => void; onClose: () => void }) {
+  return (
+    <Dialog title={title} role="alertdialog" onClose={onClose}>
+      <p className="muted" style={{ margin: 0 }}>{text}</p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn-ghost" onClick={onClose}>Prekliči</button>
+        <button className="btn-danger" onClick={onDelete}>Izbriši</button>
+      </div>
+    </Dialog>
+  )
+}

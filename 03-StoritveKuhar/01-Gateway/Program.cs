@@ -25,11 +25,6 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
-// CORS za razvojni strežnik Vite (v Dockerju Frontend kliče Gateway prek istega izvora).
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [])
-    .AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(CorrelationId)));
-
 // Klienta za agregacijo: naslov je isti kot pri usmerjanju, časovna omejitev 2 s (dogovor ekipe).
 AddServiceClient("tournament");
 AddServiceClient("match");
@@ -45,7 +40,6 @@ app.Use(async (context, next) =>
 });
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseCors();
 
 app.MapOpenApi();            // pogodba: /openapi/v1.json
 app.MapScalarApiReference(); // dokumentacija: /scalar
@@ -95,7 +89,7 @@ static async Task<(int Status, JsonElement? Body)> GetJson(HttpClient client, st
         if (!res.IsSuccessStatusCode) return ((int)res.StatusCode, null);
         return (200, await res.Content.ReadFromJsonAsync<JsonElement>());
     }
-    catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidOperationException)
+    catch (Exception)
     {
         return (StatusCodes.Status503ServiceUnavailable, null);
     }
@@ -104,7 +98,6 @@ static async Task<(int Status, JsonElement? Body)> GetJson(HttpClient client, st
 void AddServiceClient(string cluster) =>
     builder.Services.AddHttpClient(cluster, client =>
     {
-        if (Uri.TryCreate(builder.Configuration[$"ReverseProxy:Clusters:{cluster}:Destinations:d1:Address"], UriKind.Absolute, out var address))
-            client.BaseAddress = address;
+        client.BaseAddress = new Uri(builder.Configuration[$"ReverseProxy:Clusters:{cluster}:Destinations:d1:Address"]!);
         client.Timeout = TimeSpan.FromSeconds(2);
     });

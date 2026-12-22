@@ -17,7 +17,20 @@ export function Bracket({ matches }: { matches: BracketMatch[] }) {
     matches.find((m) => m.round === round && m.position === position)
     ?? { round, position, teamAId: null, teamBId: null, winnerTeamId: null, matchId: null }
   const final = at(last, 1)
-  const label = (r: number) => (r === last ? 'FINALE' : r === last - 1 ? 'POLFINALE' : `${r}. KROG`)
+
+  function label(round: number) {
+    if (round === last) return 'FINALE'
+    if (round === last - 1) return 'POLFINALE'
+    return `${round}. KROG`
+  }
+  function teamName(id: string | null, round: number) {
+    if (id) return nameOf(id)
+    return round === 1 ? 'prost prehod' : 'čaka zmagovalca'
+  }
+  function teamColor(id: string | null, winnerId: string | null) {
+    if (!id) return 'var(--muted)'
+    return winnerId && winnerId !== id ? '#6b7590' : undefined   // poraženec je zatemnjen
+  }
 
   return (
     <div className="row" style={{ alignItems: 'stretch', gap: 28, overflowX: 'auto', paddingBottom: 4 }}>
@@ -28,9 +41,8 @@ export function Bracket({ matches }: { matches: BracketMatch[] }) {
               style={{ padding: 0, overflow: 'hidden', textDecoration: 'none', border: r === last ? '2px solid var(--accent)' : undefined }}>
               <span className="tiny" style={{ display: 'block', padding: '6px 14px', fontWeight: 700, letterSpacing: 1, color: 'var(--accent-soft)' }}>{label(r)} · {m.position}</span>
               {[m.teamAId, m.teamBId].map((id, i) => (
-                <div key={i} style={{ padding: '10px 14px', fontWeight: 700, borderTop: i ? '1px solid #1c2335' : undefined,
-                  color: !id ? 'var(--muted)' : m.winnerTeamId && m.winnerTeamId !== id ? '#6b7590' : undefined }}>
-                  {id ? nameOf(id) : r === 1 ? 'prost prehod' : 'čaka zmagovalca'}
+                <div key={i} style={{ padding: '10px 14px', fontWeight: 700, borderTop: i ? '1px solid #1c2335' : undefined, color: teamColor(id, m.winnerTeamId) }}>
+                  {teamName(id, r)}
                 </div>
               ))}
             </Link>

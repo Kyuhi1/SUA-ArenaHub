@@ -82,8 +82,6 @@ a { color: inherit; }
 /* značke in grbi */
 .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .5px; white-space: nowrap; }
 .crest { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-cond); font-weight: 800; border-radius: 12px; }
-.progress { height: 6px; border-radius: 999px; background: var(--bg); overflow: hidden; }
-.progress > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
 
 /* glava */
 .topbar { background: var(--bg-deep); border-bottom: 1px solid #1c2335; }

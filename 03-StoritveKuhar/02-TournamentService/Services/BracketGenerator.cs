@@ -12,89 +12,130 @@ public static class BracketGenerator
     /// Razvrsti prijave in jim nastavi Seed (1 = najboljši). Z ratingi: od najvišjega navzdol,
     /// pri enakem ratingu naključno. Brez ratingov (null): v celoti naključno.
     /// </summary>
-    public static List<Registration> Seed(IEnumerable<Registration> registrations, Dictionary<Guid, double>? ratings)
+    public static List<Registration> Seed(List<Registration> registrations, Dictionary<Guid, double>? ratings)
     {
-        var ordered = ratings is null
-            ? registrations.OrderBy(_ => Random.Shared.Next())
-            : registrations
-                .OrderByDescending(r => ratings.GetValueOrDefault(r.TeamId, DefaultRating))
-                .ThenBy(_ => Random.Shared.Next());
+        List<Registration> seeded = registrations.OrderBy(r => Random.Shared.Next()).ToList();
+        if (ratings != null)
+        {
+            // ekipe z enakim ratingom ostanejo v naključnem vrstnem redu
+            seeded = seeded.OrderByDescending(r => ratings.GetValueOrDefault(r.TeamId, DefaultRating)).ToList();
+        }
 
-        var seeded = ordered.ToList();
-        for (var i = 0; i < seeded.Count; i++) seeded[i].Seed = i + 1;
+        for (int i = 0; i < seeded.Count; i++)
+        {
+            seeded[i].Seed = i + 1;
+        }
         return seeded;
     }
 
     /// <summary>
-    /// Ustvari 1. krog single elimination za ekipe, urejene po seedu. Velikost bracketa je naslednja
+    /// Ustvari 1. krog single elimination za prijave, urejene po seedu. Velikost bracketa je naslednja
     /// potenca 2; manjkajoča mesta so bye, ki jih dobijo najboljši seedi (TeamB = null, TeamA napreduje).
     /// </summary>
-    public static List<BracketMatch> FirstRound(Guid tournamentId, IReadOnlyList<Guid> seededTeamIds)
+    public static List<BracketMatch> FirstRound(Guid tournamentId, List<Registration> seeded)
     {
-        var size = 1;
-        while (size < seededTeamIds.Count) size *= 2;
-
-        // Standardni razpored seedov, v vsakem paru je vsota seedov size + 1:
-        // [1] → [1,2] → [1,4,2,3] → [1,8,4,5,2,7,3,6]; najboljša dva se lahko srečata šele v finalu.
-        var order = new List<int> { 1 };
-        while (order.Count < size)
-            order = order.SelectMany(s => new[] { s, order.Count * 2 + 1 - s }).ToList();
-
-        var matches = new List<BracketMatch>();
-        for (var i = 0; i < size; i += 2)
+        int size = 1;
+        while (size < seeded.Count)
         {
-            var teamA = seededTeamIds[order[i] - 1]; // boljši seed v paru vedno obstaja
-            Guid? teamB = order[i + 1] <= seededTeamIds.Count ? seededTeamIds[order[i + 1] - 1] : null;
+            size *= 2;
+        }
 
-            matches.Add(new BracketMatch
+        // Standardni razpored seedov, v vsakem paru je vsota seedov enaka:
+        // [1] → [1,2] → [1,4,2,3] → [1,8,4,5,2,7,3,6]; najboljša dva se lahko srečata šele v finalu.
+        List<int> order = new List<int> { 1 };
+        while (order.Count < size)
+        {
+            int sum = order.Count * 2 + 1;
+            List<int> next = new List<int>();
+            foreach (int seed in order)
             {
-                TournamentId = tournamentId,
-                Round = 1,
-                Position = i / 2 + 1,
-                TeamAId = teamA,
-                TeamBId = teamB,
-                WinnerTeamId = teamB is null ? teamA : null
-            });
+                next.Add(seed);
+                next.Add(sum - seed);
+            }
+            order = next;
+        }
+
+        List<BracketMatch> matches = new List<BracketMatch>();
+        for (int i = 0; i < size; i += 2)
+        {
+            BracketMatch match = new BracketMatch();
+            match.TournamentId = tournamentId;
+            match.Round = 1;
+            match.Position = i / 2 + 1;
+            match.TeamAId = seeded[order[i] - 1].TeamId; // boljši seed v paru vedno obstaja
+
+            if (order[i + 1] <= seeded.Count)
+            {
+                match.TeamBId = seeded[order[i + 1] - 1].TeamId;
+            }
+            else
+            {
+                match.WinnerTeamId = match.TeamAId; // bye
+            }
+            matches.Add(match);
         }
         return matches;
     }
 
     /// <summary>
-    /// Tekme naslednjih krogov, za katere sta znana zmagovalca obeh predhodnih tekem in še ne obstajajo:
-    /// zmagovalca tekem (r, 2q-1) in (r, 2q) se srečata v tekmi (r+1, q). Ustvari tudi več krogov hkrati,
-    /// če se zmagovalci že poznajo (npr. dva bye-a v istem paru).
+    /// Nove tekme naslednjih krogov: zmagovalca sosednjih tekem (1. in 2., 3. in 4. ...) se srečata
+    /// v naslednjem krogu. Tekma nastane, ko sta znana oba zmagovalca in še ne obstaja.
     /// </summary>
-    public static List<BracketMatch> NextMatches(Guid tournamentId, IReadOnlyCollection<BracketMatch> bracket)
+    public static List<BracketMatch> NextMatches(Guid tournamentId, List<BracketMatch> bracket)
     {
-        var all = bracket.ToDictionary(m => (m.Round, m.Position));
-        var created = new List<BracketMatch>();
-
-        // število tekem v krogu: v 1. krogu size/2, v vsakem naslednjem pol manj; finale ima eno
-        for (int round = 1, count = bracket.Count(m => m.Round == 1); count > 1; round++, count /= 2)
+        List<BracketMatch> created = new List<BracketMatch>();
+        foreach (BracketMatch first in bracket)
         {
-            for (var q = 1; q <= count / 2; q++)
+            if (first.Position % 2 == 0)
             {
-                if (all.ContainsKey((round + 1, q))) continue;
-                if (!all.TryGetValue((round, 2 * q - 1), out var a) || a.WinnerTeamId is null) continue;
-                if (!all.TryGetValue((round, 2 * q), out var b) || b.WinnerTeamId is null) continue;
-
-                var next = new BracketMatch
-                {
-                    TournamentId = tournamentId, Round = round + 1, Position = q,
-                    TeamAId = a.WinnerTeamId, TeamBId = b.WinnerTeamId
-                };
-                all[(next.Round, next.Position)] = next;
-                created.Add(next);
+                continue; // par obravnavamo pri prvi tekmi
             }
+
+            BracketMatch? second = Find(bracket, first.Round, first.Position + 1);
+            if (first.WinnerTeamId == null || second == null || second.WinnerTeamId == null)
+            {
+                continue;
+            }
+
+            int round = first.Round + 1;
+            int position = (first.Position + 1) / 2;
+            if (Find(bracket, round, position) != null)
+            {
+                continue;
+            }
+
+            BracketMatch next = new BracketMatch();
+            next.TournamentId = tournamentId;
+            next.Round = round;
+            next.Position = position;
+            next.TeamAId = first.WinnerTeamId;
+            next.TeamBId = second.WinnerTeamId;
+            created.Add(next);
         }
         return created;
     }
 
     /// <summary>Zmagovalec turnirja: zmagovalec finala (edine tekme zadnjega kroga) ali null, če še ni znan.</summary>
-    public static Guid? Champion(IReadOnlyCollection<BracketMatch> bracket)
+    public static Guid? Champion(List<BracketMatch> bracket)
     {
-        var rounds = 1;
-        for (var count = bracket.Count(m => m.Round == 1); count > 1; count /= 2) rounds++;
-        return bracket.FirstOrDefault(m => m.Round == rounds)?.WinnerTeamId;
+        int lastRound = 1;
+        int matches = bracket.Count(m => m.Round == 1);
+        while (matches > 1) // v vsakem naslednjem krogu je pol manj tekem
+        {
+            matches /= 2;
+            lastRound++;
+        }
+
+        BracketMatch? final = Find(bracket, lastRound, 1);
+        if (final == null)
+        {
+            return null;
+        }
+        return final.WinnerTeamId;
+    }
+
+    private static BracketMatch? Find(List<BracketMatch> bracket, int round, int position)
+    {
+        return bracket.FirstOrDefault(m => m.Round == round && m.Position == position);
     }
 }

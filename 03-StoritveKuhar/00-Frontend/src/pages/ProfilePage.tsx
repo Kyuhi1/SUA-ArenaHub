@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, date, session, useApi, type GameAccount, type Player } from '../api'
 import { useTeams } from '../teams'
-import { Crest, GameIcon, Notice } from '../components/ui'
+import { Crest, GameIcon, HeroBackground, Notice } from '../components/ui'
 
 /** Profil igralca: urejanje podatkov, igralni računi, moje ekipe in odjava. */
 export default function ProfilePage() {
@@ -28,7 +28,7 @@ export default function ProfilePage() {
   function saveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    run(() => api('/players/me/profile', 'PUT', { displayName: f.get('displayName'), profilePublic: f.get('public') === 'on' }), 'Profil shranjen.')
+    run(() => api('/players/me/profile', 'PUT', { displayName: f.get('displayName'), profilePublic: f.get('visibility') === 'public' }), 'Profil shranjen.')
   }
 
   function addAccount(e: FormEvent<HTMLFormElement>) {
@@ -46,7 +46,7 @@ export default function ProfilePage() {
   return (
     <main className="wrap">
       <section aria-labelledby="pname" className="panel vs-hero row wrap-row" style={{ gap: 28 }}>
-        <svg className="bg" viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H520 L430 240 H0 Z" fill="#FF7A1A" fillOpacity="0.08" /></svg>
+        <HeroBackground />
         <span style={{ position: 'relative' }}><Crest name={p?.displayName ?? me.username} size={120} mine /></span>
         <div className="stack" style={{ position: 'relative', flex: '1 1 320px', gap: 8 }}>
           <span className="tiny" style={{ fontWeight: 700, letterSpacing: 2, color: 'var(--accent-soft)' }}>{me.role === 'ADMIN' ? 'ADMINISTRATOR' : 'IGRALEC'} · @{me.username}</span>
@@ -58,8 +58,7 @@ export default function ProfilePage() {
           <div className="inset"><div className="cond" style={{ fontSize: 30 }}>{accounts.data?.length ?? '–'}</div><div className="tiny muted">računi</div></div>
         </div>
       </section>
-      <Notice error={message.error ?? player.error} />
-      {message.info && <p role="status" className="panel pad" style={{ margin: 0, color: 'var(--ok)' }}>{message.info}</p>}
+      <Notice error={message.error ?? player.error} info={message.info} />
 
       <div className="split">
         <div className="stack main" style={{ gap: 24 }}>
@@ -67,9 +66,12 @@ export default function ProfilePage() {
             <form aria-labelledby="edit" className="panel pad stack" style={{ gap: 16 }} onSubmit={saveProfile}>
               <h2 id="edit" className="cond h2">Uredi profil</h2>
               <label className="field">Prikazno ime<input name="displayName" required maxLength={80} defaultValue={p.displayName} /></label>
-              <label className="row small" style={{ color: 'var(--text-soft)', gap: 10 }}>
-                <input name="public" type="checkbox" defaultChecked style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />Javni profil (soigralci vidijo moje ime)
-              </label>
+              {/* Player & Auth trenutne vidnosti ne vrača, zato jo mora igralec vedno izbrati */}
+              <label className="field">Vidnost profila<select name="visibility" required defaultValue="">
+                <option value="" disabled>Izberi vidnost</option>
+                <option value="public">Javni (soigralci vidijo moje ime)</option>
+                <option value="private">Zasebni</option>
+              </select></label>
               <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn">Shrani spremembe</button></div>
             </form>
           )}

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace TournamentService.Clients;
@@ -15,30 +14,30 @@ public record CreateMatchRequest(
 public record CreatedMatch([property: JsonPropertyName("id")] Guid Id);
 
 /// <summary>Klient za Match Service (Tilen Brunec), pogodba: POST /v1/matches.</summary>
-public class MatchClient(HttpClient http)
+public class MatchClient
 {
+    private readonly HttpClient http;
+
+    public MatchClient(HttpClient http)
+    {
+        this.http = http;
+    }
+
     /// <summary>
     /// Ustvari tekmo v Match Service in vrne njen ID.
     /// Ob izpadu storitve ali zavrnjeni zahtevi vrže <see cref="ServiceUnavailableException"/>.
     /// </summary>
-    public async Task<Guid> CreateMatch(CreateMatchRequest request, CancellationToken ct)
+    public async Task<Guid> CreateMatch(CreateMatchRequest request)
     {
         try
         {
-            using var response = await http.PostAsJsonAsync("v1/matches", request, ct);
+            HttpResponseMessage response = await http.PostAsJsonAsync("v1/matches", request);
             response.EnsureSuccessStatusCode();
 
-            var created = await response.Content.ReadFromJsonAsync<CreatedMatch>(ct)
-                          ?? throw new JsonException("Prazen odgovor Match Service.");
-            return created.Id;
+            CreatedMatch? created = await response.Content.ReadFromJsonAsync<CreatedMatch>();
+            return created!.Id;
         }
-        // če je zahtevo prekinil naš odjemalec, to ni izpad Match Service
-        catch (Exception e) when (!ct.IsCancellationRequested
-                                  && e is HttpRequestException      // ni povezave ali odgovor ni 2xx
-                                      or TaskCanceledException     // časovna omejitev
-                                      or JsonException             // neveljaven JSON
-                                      or NotSupportedException     // odgovor ni JSON
-                                      or InvalidOperationException) // naslov storitve ni nastavljen
+        catch (Exception e)
         {
             throw new ServiceUnavailableException("Match Service", e);
         }

@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, date, tournamentForm, useApi, type Tournament } from '../api'
 import { TournamentFields } from '../components/TournamentFields'
-import { STATUS, gameInfo, type Game, type TournamentStatus } from '../data/games'
-import { Dialog, GamePicker, GameTabs, Icon, Notice, PageHead, StatusBadge, Tabs } from '../components/ui'
+import { STATUS, type Game, type TournamentStatus } from '../data/games'
+import { Dialog, GamePicker, GameTabs, Notice, PageHead, StatusBadge, Tabs, TournamentCover } from '../components/ui'
 
 type StatusFilter = TournamentStatus | 'ALL'
 
@@ -52,23 +52,19 @@ export default function TournamentsPage() {
 
       <Notice error={error} loading={loading} />
       <div className="grid-cards">
-        {list.map((t) => {
-          const g = gameInfo(t.game)
-          return (
-            <Link key={t.id} to={`/turnirji/${t.id}`} className="panel lift" style={{ overflow: 'hidden', textDecoration: 'none', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ position: 'relative', height: 140, background: g.bg }}>
-                <span style={{ position: 'absolute', right: 18, top: 20, color: g.fg, opacity: 0.9 }}><Icon d={g.icon} size={100} stroke={1.4} /></span>
-                <span className="cond" style={{ position: 'absolute', left: 18, bottom: 14, fontSize: 40, color: g.fg }}>{g.short}</span>
-                <span style={{ position: 'absolute', top: 12, left: 12 }}><StatusBadge status={t.status} /></span>
-              </div>
-              <div className="stack" style={{ padding: '16px 18px 18px', gap: 10 }}>
-                <h2 className="h3" style={{ fontSize: 19 }}>{t.name}</h2>
-                <span className="small muted">Rok prijave {date(t.registrationDeadline)}</span>
-                <div className="row between small"><span className="muted">Ekipe</span><b>{t.minTeams}–{t.maxTeams}</b></div>
-              </div>
-            </Link>
-          )
-        })}
+        {list.map((t) => (
+          <Link key={t.id} to={`/turnirji/${t.id}`} className="panel lift" style={{ overflow: 'hidden', textDecoration: 'none', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ position: 'relative' }}>
+              <TournamentCover game={t.game} />
+              <span style={{ position: 'absolute', top: 12, left: 12 }}><StatusBadge status={t.status} /></span>
+            </div>
+            <div className="stack" style={{ padding: '16px 18px 18px', gap: 10 }}>
+              <h2 className="h3" style={{ fontSize: 19 }}>{t.name}</h2>
+              <span className="small muted">Rok prijave {date(t.registrationDeadline)}</span>
+              <div className="row between small"><span className="muted">Ekipe</span><b>{t.minTeams}–{t.maxTeams}</b></div>
+            </div>
+          </Link>
+        ))}
       </div>
       {data && list.length === 0 && <p className="panel pad muted" style={{ margin: 0 }}>Ni turnirjev za ta izbor. Ustvari prvega!</p>}
 

@@ -58,8 +58,6 @@ app.Run();
 // Registrira typed HttpClient za storitev drugega člana: naslov iz nastavitve Services:{name},
 // časovna omejitev 2 s (dogovor ekipe: vsak sinhroni klic ima omejitev).
 // Klient posreduje X-Correlation-ID trenutne zahteve.
-// Brez veljavnega naslova klient ostane nenastavljen in vsak klic šteje kot izpad storitve –
-// Tournament Service zato deluje tudi, če druga storitev ni nastavljena ali ne obstaja.
 void AddServiceClient<TClient>(string name) where TClient : class =>
     builder.Services.AddHttpClient<TClient>((sp, client) =>
     {
@@ -69,7 +67,6 @@ void AddServiceClient<TClient>(string name) where TClient : class =>
             string correlationId = context.Request.Headers["X-Correlation-ID"].ToString();
             client.DefaultRequestHeaders.TryAddWithoutValidation("X-Correlation-ID", correlationId);
         }
-        if (Uri.TryCreate(builder.Configuration[$"Services:{name}"], UriKind.Absolute, out var address))
-            client.BaseAddress = address;
+        client.BaseAddress = new Uri(builder.Configuration[$"Services:{name}"]!);
         client.Timeout = TimeSpan.FromSeconds(2);
     });

@@ -7,20 +7,20 @@ export interface Tournament {
   id: string; name: string; game: string; minTeams: number; maxTeams: number
   registrationDeadline: string; status: string; createdAt: string
 }
-export interface Registration { teamId: string; seed: number | null; registeredAt: string }
+export interface Registration { teamId: string; seed: number | null }
 export interface BracketMatch { round: number; position: number; teamAId: string | null; teamBId: string | null; winnerTeamId: string | null; matchId: string | null }
 
 export interface Match {
   id: string; tournament_id: string; round: number; game: string; status: string
   team_a_id: string; team_b_id: string; scheduled_at: string | null; proposed_at: string | null; proposed_by_team_id: string | null
-  score_a: number | null; score_b: number | null; winner_team_id: string | null; completed_at: string | null
+  score_a: number | null; score_b: number | null; completed_at: string | null
   report_a: Score | null; report_b: Score | null   // rezultat, ki ga je vpisala ekipa A oz. B
 }
 export interface Score { score_a: number; score_b: number }
-export interface Dispute { id: number; opened_by_team_id: string; reason: string; status: string; resolution: string | null; created_at: string }
+export interface Dispute { id: number; opened_by_team_id: string; reason: string; status: string; resolution: string | null }
 
 export interface LeaderboardEntry { entity_id: string; game: string; rating: number; wins: number; losses: number; rank: number; provisional: boolean }
-export interface RatingChange { old_rating: number; new_rating: number; match_id: string | null; created_at: string }
+export interface RatingChange { old_rating: number; new_rating: number; match_id: string | null }
 export interface Season { id: number; name: string; game: string; status: string }
 
 export interface Team { id: string; name: string; game: string; maxSize: number; wins: number; losses: number; rosterLocked: boolean }
@@ -43,11 +43,6 @@ export const session = {
 }
 
 // ---- klic ----
-
-export class ApiError extends Error {
-  status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
-}
 
 /** Kliče /api{path}; doda JWT in X-Correlation-ID, ob 401 enkrat osveži žeton, napako pretvori v berljivo sporočilo. */
 export async function api<T>(path: string, method = 'GET', body?: unknown, retry = true): Promise<T> {
@@ -72,7 +67,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, retry
   if (!res.ok) {
     const message = await errorMessage(res)
     logError(path, correlationId, `${method} → ${res.status}: ${message}`)
-    throw new ApiError(res.status, message)
+    throw new Error(message)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
@@ -149,6 +144,16 @@ export function useApi<T>(path: string | null) {
 /** Datum v slovenski obliki (22. 12. 2026). */
 export const date = (iso: string) => new Date(iso).toLocaleDateString('sl-SI')
 
+/** Čas konca tekme ali njen termin. */
+export function matchTime(m: Match) {
+  if (m.completed_at) return `Končano ${new Date(m.completed_at).toLocaleString('sl-SI')}`
+  if (m.scheduled_at) return new Date(m.scheduled_at).toLocaleString('sl-SI')
+  return 'Termin še ni dogovorjen'
+}
+
+/** Rezultat tekme ali "vs", če še ni odigrana. */
+export const matchScore = (m: Match) => (m.score_a === null ? 'vs' : `${m.score_a} : ${m.score_b}`)
+
 /** Telo zahteve Tournament Service iz obrazca s polji TournamentFields. */
 export function tournamentForm(form: HTMLFormElement) {
   const f = new FormData(form)
@@ -163,9 +168,9 @@ export function tournamentForm(form: HTMLFormElement) {
 /** Kratek prikaz ID-ja, ko ime ni znano ("a000…01"). */
 export const shortId = (id: string) => `${id.slice(0, 4)}…${id.slice(-2)}`
 
-/** Elo ekip za igro iz Rating Service (entity_id → rating); eloOf.reload() ga osveži po končani tekmi. */
+/** Elo ekip za igro iz Rating Service; reload() ga osveži po končani tekmi. */
 export function useElo(game: string | undefined) {
   const { data, reload } = useApi<LeaderboardEntry[]>(game ? `/leaderboards?game=${encodeURIComponent(game)}&limit=500` : null)
-  const map = new Map((data ?? []).map((e) => [e.entity_id, e]))
-  return Object.assign((teamId: string | null | undefined) => (teamId ? map.get(teamId)?.rating : undefined), { reload })
+  const eloOf = (teamId: string) => data?.find((e) => e.entity_id === teamId)?.rating ?? '–'
+  return { eloOf, reload }
 }
