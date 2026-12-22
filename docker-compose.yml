@@ -2,3 +2,29 @@ include:
   - 01-StoritveBevc/docker-compose.yml     # Player&AuthService, TeamService
   - 02-StoritveBrunec/docker-compose.yml   # MatchService, RatingService
   - 03-StoritveKuhar/docker-compose.yml    # TournamentService, GatewayService - WIP, Frontend - WIP
+
+services:
+  # Sporočilni posrednik za loge vseh storitev; upravljalni vmesnik: http://localhost:15672
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq   # ime vozlišča določa mapo s podatki, zato mora ostati enako
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: arenahub
+      RABBITMQ_DEFAULT_PASS: arenahub
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M }
+
+volumes:
+  rabbitmq-data:
