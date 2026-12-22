@@ -42,6 +42,45 @@ services:
       resources:
         limits: { cpus: "0.5", memory: 256M }
 
+  log-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: log
+      POSTGRES_USER: ${LOG_DB_USER:-log}
+      POSTGRES_PASSWORD: ${LOG_DB_PASSWORD:-log}
+    volumes:
+      - log-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    ports:
+      - "5436:5432"
+
+  log-service:
+    build: ./03-LogService
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__LogDb: Host=log-db;Database=log;Username=${LOG_DB_USER:-log};Password=${LOG_DB_PASSWORD:-log};Gss Encryption Mode=Disable
+    ports:
+      - "8084:8080"
+    depends_on:
+      log-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
   gateway:
     build: ./01-Gateway
     restart: unless-stopped
@@ -77,4 +116,5 @@ services:
         limits: { cpus: "0.25", memory: 64M }
 
 volumes:
+  log-data:
   tournament-data:

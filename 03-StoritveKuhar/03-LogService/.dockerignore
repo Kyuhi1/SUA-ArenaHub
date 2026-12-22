@@ -1,0 +1,19 @@
+# Splošno
+.git
+.gitignore
+.dockerignore
+Dockerfile
+README.md
+.env
+.env.*
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# .NET
+bin/
+obj/
+.vs/
+*.user
+TestResults/
