@@ -37,7 +37,7 @@ def health(db: Session = Depends(get_db)):
 def save_logs(db: Session = Depends(get_db)):
     try:
         saved = move_logs_to_database(db)
-    except pika.exceptions.AMQPError:
+    except (pika.exceptions.AMQPError, OSError):
         raise HTTPException(status_code=503, detail="RabbitMQ is not reachable")
     print(f"Prenesenih logov iz brunec.logging: {saved}", flush=True)
     return SavedLogs(saved=saved)
