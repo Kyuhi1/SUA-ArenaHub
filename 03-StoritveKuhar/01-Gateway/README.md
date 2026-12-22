@@ -25,11 +25,13 @@ Poti in naslovi so v `appsettings.json` (sekcija `ReverseProxy`), za lokalni zag
 | Metoda | Pot | Opis |
 |---|---|---|
 | GET | `/api/tournaments/{id}/overview` | Agregacija: turnir (Tournament) + njegove tekme (Match). Če Match Service ne odgovori, vrne turnir z `matches: null`. |
+| POST | `/api/logs` | Neuspeli klic Frontenda `{ url, correlationId, message }` objavi v RabbitMQ (`204`). |
 | GET | `/health` | Stanje Gatewaya |
 | GET | `/openapi/v1.json`, `/scalar` | Pogodba in dokumentacija lastnih operacij (posredovane poti dokumentira vsaka storitev sama) |
 
 ## Prečne funkcije
 - **Korelacijski ID:** Gateway prevzame glavo `X-Correlation-ID` ali ustvari novo, jo posreduje storitvam in vrne v odgovoru.
+- **Beleženje:** `RabbitMqLogger.cs` vsak log izpiše v konzolo in objavi v RabbitMQ (glej [Beleženje](../../README.md#beleženje-logging--messaging)).
 - **Napake:** v obliki ProblemDetails (RFC 9457).
 - **CORS:** dovoljen izvor razvojnega strežnika Vite (`http://localhost:5173`, nastavitev `Cors:Origins`).
 
