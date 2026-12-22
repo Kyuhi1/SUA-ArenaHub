@@ -9,7 +9,7 @@
 Upravlja turnirje in njihov življenjski cikel, prijave ekip ter generiranje bracketa.
 Je lastnik podatkov o turnirjih; druge storitve do njih dostopajo samo prek tega API-ja.
 
-## Načrt
+## Zasnova
 
 ### Lastni podatki (baza `tournament-db`)
 | Entiteta | Polja |
@@ -94,7 +94,7 @@ cd 03-StoritveKuhar/02-TournamentService
 dotnet run
 ```
 
-Nastavitve za ta način so v `appsettings.Development.json`: baza na `localhost:5433`, Rating Service na `localhost:8003`, Team Service na `localhost:8083` (dogovorjena vrata, ko bo storitev na voljo). Dokumentacija: http://localhost:5033/scalar.
+Nastavitve za ta način so v `appsettings.Development.json`: baza na `localhost:5433`, Rating Service na `localhost:8003`, Team Service na `localhost:8083`. Dokumentacija: http://localhost:5033/scalar.
 
 ## Testiranje
 
