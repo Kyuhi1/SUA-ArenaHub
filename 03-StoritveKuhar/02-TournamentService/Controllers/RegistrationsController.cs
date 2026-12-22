@@ -35,6 +35,7 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
     [HttpPost]
     [ProducesResponseType<RegistrationResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -60,6 +61,11 @@ public class RegistrationsController(TournamentDb db, TeamClient teams, ILogger<
         try
         {
             team = await teams.GetRoster(request.TeamId, ct);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Problem(statusCode: StatusCodes.Status401Unauthorized,
+                title: "Prijava je potrebna", detail: "Za prijavo ekipe na turnir se moraš prijaviti.");
         }
         catch (ServiceUnavailableException e)
         {
