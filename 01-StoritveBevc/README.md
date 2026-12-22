@@ -7,6 +7,20 @@
 | Player & Auth Service | [00-PlayerAuthService](00-PlayerAuthService/) |
 | Team Service | [01-TeamService](01-TeamService/) |
 
+## Beleženje in heartbeat
+
+Obe storitvi loge vsake zahteve pošiljata v skupni RabbitMQ (exchange `arenahub.logs`, vrsta `arenahub.logging`) s correlation ID iz glave `X-Correlation-ID`; Team ga posreduje tudi v klicu Player & Auth. Vsakih 30 s pošljeta heartbeat na naslove `HEARTBEAT_URL_*`. Podrobnosti: [Player & Auth README](00-PlayerAuthService/README.md#beleženje-in-heartbeat).
+
+Preverjanje (iz korena, sistem teče):
+
+```bash
+curl -H "X-Correlation-ID: test-1" -H "Authorization: Bearer <accessToken>" http://localhost:8080/api/teams
+curl -X POST http://localhost:8084/logs
+curl http://localhost:8084/logs/<danes>/<danes>
+```
+
+V odgovoru zadnjega klica so logi s `test-1` pri `Gateway` in `TeamService`.
+
 ## Testni podatki
 
 Supabase vsebuje skupne testne ekipe in igralce (ID-ji `a0000000-…-NN` in `b0000000-…-NN`, tabela v [02-StoritveBrunec/README.md](../02-StoritveBrunec/README.md)), zato se ujemajo s seedi Tournament, Match in Rating. Skripti sta idempotentni in se poženeta z `psql` nad bazo iz `.env`:
