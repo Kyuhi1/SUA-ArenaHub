@@ -6,10 +6,11 @@
 |---|---|
 | Player & Auth Service | [00-PlayerAuthService](00-PlayerAuthService/) |
 | Team Service | [01-TeamService](01-TeamService/) |
+| Status Monitor (v oblaku, Render) | [02-StatusMonitor](02-StatusMonitor/) |
 
 ## Beleženje in heartbeat
 
-Obe storitvi loge vsake zahteve pošiljata v skupni RabbitMQ (exchange `arenahub.logs`, vrsta `arenahub.logging`) s correlation ID iz glave `X-Correlation-ID`; Team ga posreduje tudi v klicu Player & Auth. Vsakih 30 s pošljeta heartbeat na naslove `HEARTBEAT_URL_*`. Podrobnosti: [Player & Auth README](00-PlayerAuthService/README.md#beleženje-in-heartbeat).
+Obe storitvi loge vsake zahteve pošiljata v skupni RabbitMQ (exchange `arenahub.logs`, vrsta `arenahub.logging`) s correlation ID iz glave `X-Correlation-ID`; Team ga posreduje tudi v klicu Player & Auth. Vsakih 30 s pošljeta heartbeat na naslove `HEARTBEAT_URL_*`; moj naslov (`HEARTBEAT_URL_BEVC`) je [Status Monitor](02-StatusMonitor/) na Renderju. Podrobnosti: [Player & Auth README](00-PlayerAuthService/README.md#beleženje-in-heartbeat).
 
 Preverjanje (iz korena, sistem teče):
 
