@@ -68,7 +68,7 @@ export default function ProfilePage() {
               <h2 id="edit" className="cond h2">Uredi profil</h2>
               <label className="field">Prikazno ime<input name="displayName" required maxLength={80} defaultValue={p.displayName} /></label>
               <label className="row small" style={{ color: 'var(--text-soft)', gap: 10 }}>
-                <input name="public" type="checkbox" defaultChecked style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />Javni profil (soigralci vidijo moje ime)
+                <input name="public" type="checkbox" defaultChecked={p.profilePublic} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />Javni profil (soigralci vidijo moje ime)
               </label>
               <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn">Shrani spremembe</button></div>
             </form>

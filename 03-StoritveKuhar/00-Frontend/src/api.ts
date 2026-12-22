@@ -28,7 +28,7 @@ export interface Member { playerId: string; role: 'CAPTAIN' | 'PLAYER' | 'SUBSTI
 export interface TeamDetail extends Team { members: Member[] }
 export interface Invitation { id: string; teamId: string; playerId: string; role: string; status: string }
 
-export interface Player { id: string; username: string; displayName: string; createdAt: string }
+export interface Player { id: string; username: string; displayName: string; profilePublic: boolean; createdAt: string }
 export interface GameAccount { id: string; provider: string; displayName: string | null; externalId: string }
 
 // ---- seja (JWT) ----
