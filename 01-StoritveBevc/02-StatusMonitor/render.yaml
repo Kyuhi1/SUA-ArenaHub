@@ -1,0 +1,48 @@
+# Render Blueprint (New → Blueprint, Blueprint Path: 01-StoritveBevc/02-StatusMonitor/render.yaml):
+# ustvari Status Monitor (Docker) in njegovo bazo PostgreSQL, oboje brezplačno in v isti regiji.
+services:
+  - type: web
+    name: arenahub-status-bevc
+    runtime: docker
+    repo: https://github.com/Kyuhi1/SUA-ArenaHub
+    branch: main
+    rootDir: 01-StoritveBevc/02-StatusMonitor
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /v3/api-docs
+    envVars:
+      - key: PORT
+        value: "8080"
+      # brezplačna storitev ima 0,1 CPU: hitrejši zagon (≈ 70 s namesto ≈ 150 s)
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:TieredStopAtLevel=1 -XX:+UseSerialGC"
+      - key: SPRING_MAIN_LAZY_INITIALIZATION
+        value: "true"
+      - key: DB_HOST
+        fromDatabase:
+          name: arenahub-status-bevc-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: arenahub-status-bevc-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: arenahub-status-bevc-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: arenahub-status-bevc-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: arenahub-status-bevc-db
+          property: password
+
+databases:
+  - name: arenahub-status-bevc-db
+    databaseName: status
+    plan: free
+    region: frankfurt
