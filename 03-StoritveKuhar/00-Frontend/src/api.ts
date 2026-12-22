@@ -53,17 +53,18 @@ export class ApiError extends Error {
 export async function api<T>(path: string, method = 'GET', body?: unknown, retry = true): Promise<T> {
   const s = session.get()
   const correlationId = crypto.randomUUID()
+  const isAuth = path.startsWith('/auth/')   // javne poti: potekel žeton v glavi bi jih zavrnil
   const res = await fetch(`/api${path}`, {
     method,
     headers: {
       'X-Correlation-ID': correlationId,
       ...(body !== undefined && { 'Content-Type': 'application/json' }),
-      ...(s && { Authorization: `Bearer ${s.accessToken}` }),
+      ...(s && !isAuth && { Authorization: `Bearer ${s.accessToken}` }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
-  if (res.status === 401 && s && retry && !path.startsWith('/auth/')) {
+  if (res.status === 401 && s && retry && !isAuth) {
     if (await refresh(s)) return api<T>(path, method, body, false)
     session.clear()
     location.assign('/prijava')
@@ -85,7 +86,21 @@ function logError(path: string, correlationId: string, message: string) {
   }).catch(() => {})
 }
 
+// Refresh žeton velja samo enkrat, zato si hkratni klici delijo eno osvežitev.
+let refreshing: Promise<boolean> | null = null
+
 async function refresh(s: Session) {
+  const current = session.get()
+  if (!current) return false
+  if (current.accessToken !== s.accessToken) return true   // žeton je medtem osvežil drug klic
+  if (!refreshing) {
+    refreshing = requestTokens(s)
+    refreshing.finally(() => { refreshing = null })
+  }
+  return refreshing
+}
+
+async function requestTokens(s: Session) {
   try {
     session.set({ ...s, ...(await api<Session>('/auth/refresh', 'POST', { refreshToken: s.refreshToken }, false)) })
     return true
