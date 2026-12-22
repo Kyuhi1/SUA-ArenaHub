@@ -16,6 +16,7 @@ import si.feri.arenahub.playerauth.model.session.RefreshSession;
 import si.feri.arenahub.playerauth.model.user.User;
 import si.feri.arenahub.playerauth.model.user.UserRole;
 import si.feri.arenahub.playerauth.model.user.UserStatus;
+import si.feri.arenahub.playerauth.monitoring.ServiceLogger;
 import si.feri.arenahub.playerauth.repository.RefreshSessionRepository;
 import si.feri.arenahub.playerauth.repository.UserRepository;
 import si.feri.arenahub.playerauth.dto.AuthDTO.*;
@@ -36,6 +37,7 @@ public class AuthService {
     private final JwtEncoder jwtEncoder;
     private final JwtKeyProperties jwtKeyProperties;
     private final RSAKey rsaKey;
+    private final ServiceLogger logger;
     private final SecureRandom random = new SecureRandom();
 
     public AuthService(
@@ -44,7 +46,8 @@ public class AuthService {
             PasswordEncoder passwords,
             JwtEncoder jwtEncoder,
             JwtKeyProperties jwtKeyProperties,
-            RSAKey rsaKey
+            RSAKey rsaKey,
+            ServiceLogger logger
     ) {
         this.users = users;
         this.sessions = sessions;
@@ -52,6 +55,7 @@ public class AuthService {
         this.jwtEncoder = jwtEncoder;
         this.jwtKeyProperties = jwtKeyProperties;
         this.rsaKey = rsaKey;
+        this.logger = logger;
     }
 
     @Transactional
@@ -81,6 +85,7 @@ public class AuthService {
                     "Username already exists."
             );
         }
+        logger.info("Registriran nov igralec " + user.getId());
         return createTokenPair(user, UUID.randomUUID());
     }
 
@@ -110,6 +115,8 @@ public class AuthService {
 
         // Reuse of a rotated token revokes every remaining token in its family.
         if (oldSession.getRevokedAt() != null) {
+            logger.warn("Ponovna uporaba refresh žetona igralca " + oldSession.getUser().getId()
+                    + ", seje te prijave so preklicane");
             revokeFamily(oldSession.getFamilyId());
             return Optional.empty();
         }
