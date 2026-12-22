@@ -2,7 +2,8 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .auth import require_jwt
@@ -40,8 +41,12 @@ router = APIRouter(prefix="/v1", dependencies=[Depends(require_jwt)])
 UNAUTHORIZED = {401: {"model": ErrorOut}}
 
 
-@app.get("/health", tags=["health"])
-def health():
+@app.get("/health", tags=["health"], responses={503: {"model": ErrorOut}})
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database is not reachable")
     return {"status": "ok"}
 
 

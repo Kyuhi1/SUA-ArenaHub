@@ -10,12 +10,14 @@ from sqlalchemy.orm import Session
 from .broker import move_logs_to_database
 from .db import Base, engine, get_db
 from .models import LogEntry
+from .monitoring import start_monitoring
 from .schemas import ErrorOut, LogOut, SavedLogs
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    start_monitoring()
     yield
 
 

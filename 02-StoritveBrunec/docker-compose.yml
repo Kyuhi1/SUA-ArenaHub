@@ -32,6 +32,9 @@ services:
       PLAYER_AUTH_JWK_SET_URI: ${PLAYER_AUTH_JWK_SET_URI:-http://player-auth-service:8080/.well-known/jwks.json}
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://arenahub:arenahub@rabbitmq:5672/%2F}
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8002:8000"
     depends_on:
@@ -78,6 +81,9 @@ services:
       PLAYER_AUTH_JWK_SET_URI: ${PLAYER_AUTH_JWK_SET_URI:-http://player-auth-service:8080/.well-known/jwks.json}
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://arenahub:arenahub@rabbitmq:5672/%2F}
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8003:8000"
     depends_on:
@@ -121,6 +127,9 @@ services:
       DB_USER: ${BRUNEC_LOG_DB_USER:-log}
       DB_PASSWORD: ${BRUNEC_LOG_DB_PASSWORD:-log}
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://arenahub:arenahub@rabbitmq:5672/%2F}
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8004:8000"
     depends_on:
