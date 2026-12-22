@@ -32,6 +32,8 @@ export const STATUS: Record<string, [string, string, string]> = {
   AWAITING_CONFIRMATION: ['Čaka potrditev', '#2A1A0C', '#FF9C55'],
   COMPLETED: ['Končana', '#2A1A0C', '#FF9C55'],
   DISPUTED: ['Spor', '#3A1414', '#FCA5A5'],
+  UP: ['UP', '#103626', '#34D399'],
+  DOWN: ['DOWN', '#3A1414', '#FF5A5A'],
 }
 
 /** Kratica iz imena ("Novo Mesto Ninjas" → "NM"). */

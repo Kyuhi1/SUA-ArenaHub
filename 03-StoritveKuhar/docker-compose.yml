@@ -28,6 +28,9 @@ services:
       Services__Team: http://team-service:8080/
       Services__Rating: http://rating-service:8000/   # Rating Service (FastAPI) posluša na 8000
       Services__Match: http://match-service:8000/
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8081:8080"
     depends_on:
@@ -67,6 +70,9 @@ services:
     restart: unless-stopped
     environment:
       ConnectionStrings__LogDb: Host=log-db;Database=log;Username=${LOG_DB_USER:-log};Password=${LOG_DB_PASSWORD:-log};Gss Encryption Mode=Disable
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8084:8080"
     depends_on:
@@ -84,6 +90,10 @@ services:
   gateway:
     build: ./01-Gateway
     restart: unless-stopped
+    environment:
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8080:8080"   # edina vstopna točka za Frontend (/api/*)
     depends_on:
@@ -99,7 +109,10 @@ services:
         limits: { cpus: "0.5", memory: 256M }
 
   frontend:
-    build: ./00-Frontend
+    build:
+      context: ./00-Frontend
+      args:
+        VITE_HEARTBEAT_URL: ${HEARTBEAT_URL_KUHAR:-}   # od tod Status Page bere stanje storitev
     restart: unless-stopped
     ports:
       - "3000:80"   # nginx: React aplikacija + proxy /api na gateway

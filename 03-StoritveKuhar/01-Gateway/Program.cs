@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArenaHub.Heartbeat;
 using ArenaHub.Logging;
 using Scalar.AspNetCore;
 
@@ -13,6 +14,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<LogQueue>();
 builder.Services.AddSingleton<ILoggerProvider, RabbitMqLoggerProvider>();
 builder.Services.AddHostedService<LogSender>();
+
+builder.Services.AddHostedService<HeartbeatSender>(); // javlja stanje v Status Monitor
 
 // Usmerjanje: poti in naslovi storitev so v appsettings.json (ReverseProxy).
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));

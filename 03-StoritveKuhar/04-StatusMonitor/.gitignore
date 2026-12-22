@@ -1,0 +1,11 @@
+# .NET (CoreWCF / ASP.NET Core)
+bin/
+obj/
+*.user
+*.suo
+*.rsuser
+.vs/
+TestResults/
+*.nupkg
+publish/
+appsettings.*.local.json
