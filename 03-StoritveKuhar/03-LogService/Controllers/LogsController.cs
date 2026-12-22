@@ -80,6 +80,7 @@ public class LogsController : ControllerBase
 
             string json = Encoding.UTF8.GetString(message.Body.Span);
             LogEntry log = JsonSerializer.Deserialize<LogEntry>(json, JsonSerializerOptions.Web)!;
+            log.Timestamp = log.Timestamp.ToUniversalTime(); // baza sprejme samo UTC
             db.Logs.Add(log);
 
             lastMessage = message.DeliveryTag;
