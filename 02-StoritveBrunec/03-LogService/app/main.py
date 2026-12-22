@@ -1,14 +1,16 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timezone
 
+import pika.exceptions
 from fastapi import Depends, FastAPI, HTTPException, Response
 from sqlalchemy import delete, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from .broker import move_logs_to_database
 from .db import Base, engine, get_db
 from .models import LogEntry
-from .schemas import ErrorOut, LogOut
+from .schemas import ErrorOut, LogOut, SavedLogs
 
 
 @asynccontextmanager
@@ -27,6 +29,16 @@ def health(db: Session = Depends(get_db)):
     except SQLAlchemyError:
         raise HTTPException(status_code=503, detail="Database is not reachable")
     return {"status": "ok"}
+
+
+@app.post("/logs", response_model=SavedLogs, tags=["logs"], responses={503: {"model": ErrorOut}})
+def save_logs(db: Session = Depends(get_db)):
+    try:
+        saved = move_logs_to_database(db)
+    except pika.exceptions.AMQPError:
+        raise HTTPException(status_code=503, detail="RabbitMQ is not reachable")
+    print(f"Prenesenih logov iz brunec.logging: {saved}", flush=True)
+    return SavedLogs(saved=saved)
 
 
 @app.get("/logs/{datumOd}/{datumDo}", response_model=list[LogOut], tags=["logs"], responses={400: {"model": ErrorOut}})
