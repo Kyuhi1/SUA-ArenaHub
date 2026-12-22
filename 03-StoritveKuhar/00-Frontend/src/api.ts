@@ -100,7 +100,8 @@ async function errorMessage(res: Response) {
   try {
     const e = await res.json()
     const detail = Array.isArray(e.detail) ? e.detail.map((d: { msg: string }) => d.msg).join(', ') : e.detail
-    return detail || e.message || e.title || e.error || fallback
+    // 502 in 504 Gatewaya imata samo naslov ("Bad Gateway"), zato velja naše sporočilo
+    return detail || e.message || (res.status < 502 && (e.title || e.error)) || fallback
   } catch {
     return fallback
   }
