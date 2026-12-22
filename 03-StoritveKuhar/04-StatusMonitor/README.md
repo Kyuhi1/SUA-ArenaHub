@@ -2,7 +2,7 @@
 
 **Lastnik:** Matic Kuhar
 **Tehnologije:** C# – ASP.NET Core 10, EF Core + Npgsql, Swagger
-**Oblak:** Render (Docker), baza PostgreSQL na Neon
+**Oblak:** Render (Docker storitev in baza PostgreSQL)
 
 ## Namen
 Sprejema heartbeate storitev in vrača njihovo stanje. Teče v oblaku, zato ni del `docker-compose.yml`.
@@ -38,13 +38,15 @@ Vrednost je cel naslov za POST, npr. `https://ime.onrender.com/heartbeat`. Prazn
 Storitve drugih članov se na seznamu pojavijo same, ko začnejo vsakih 30 s pošiljati zgornji POST na `HEARTBEAT_URL_KUHAR`.
 
 ## Namestitev v oblak
-1. **Neon** (https://neon.com): nov projekt, regija Frankfurt.
-2. **Render** (https://render.com): *New → Web Service*, izberi GitHub repozitorij in nastavi:
+Oboje je na Renderju (https://render.com), v **isti regiji** (`Frankfurt`), da storitev doseže bazo po notranjem naslovu.
+
+1. **Baza:** *New → Postgres*, Instance Type: `Free`.
+2. **Storitev:** *New → Web Service*, izberi GitHub repozitorij in nastavi:
    - Language: `Docker`, Branch: `main`, Region: `Frankfurt`, Instance Type: `Free`
    - Root Directory: `03-StoritveKuhar/04-StatusMonitor`
    - Environment Variables:
      - `PORT` = `8080`
-     - `ConnectionStrings__StatusDb` = `Host=...;Database=...;Username=...;Password=...;SSL Mode=Require;Gss Encryption Mode=Disable` (podatki iz Neona)
+     - `ConnectionStrings__StatusDb` = `Host=...;Database=...;Username=...;Password=...;Gss Encryption Mode=Disable` (podatki baze pod *Connections*; `Host` je *Hostname*, ne cel *Internal Database URL*)
 3. V `03-StoritveKuhar/.env` vpiši `HEARTBEAT_URL_KUHAR=https://<ime>.onrender.com/heartbeat` in zaženi `docker compose up --build -d`.
 
-Brezplačna storitev na Renderju po 15 minutah brez zahtev zaspi; prva zahteva jo zbudi v približno minuti.
+Brezplačna storitev na Renderju po 15 minutah brez zahtev zaspi; prva zahteva jo zbudi v približno minuti. Brezplačna baza poteče 30 dni po nastanku.
