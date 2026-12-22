@@ -2,6 +2,7 @@ package si.feri.arenahub.teamservice.monitoring;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -32,7 +33,7 @@ public class HeartbeatSender {
         factory.setReadTimeout(Duration.ofSeconds(10));
 
         this.http = RestClient.builder()
-                .requestFactory(factory)
+                .requestFactory(new BufferingClientHttpRequestFactory(factory)) // telo z Content-Length, ne po kosih
                 .build();
         this.application = application;
         this.healthUrl = "http://localhost:" + port + "/v3/api-docs"; // enako kot healthcheck v compose
