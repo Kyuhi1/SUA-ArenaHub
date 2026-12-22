@@ -45,7 +45,7 @@ export function MatchDetail({ m, tournament, myTeam, onChange }: { m: Match; tou
           <Crest name={a} game={m.game} size={92} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-          <span className="cond" style={{ fontSize: 60, color: m.score_a === null ? 'var(--accent)' : undefined }}>{matchScore(m)}</span>
+          <span className="cond" style={{ fontSize: 60, whiteSpace: 'nowrap', color: m.score_a === null ? 'var(--accent)' : undefined }}>{matchScore(m)}</span>
           <span className="small muted">{matchTime(m)}</span>
         </div>
         <div className="vs-side">
