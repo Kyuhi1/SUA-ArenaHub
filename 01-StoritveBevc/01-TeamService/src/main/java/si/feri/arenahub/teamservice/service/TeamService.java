@@ -8,6 +8,7 @@ import org.springframework.web.server.ResponseStatusException;
 import si.feri.arenahub.teamservice.client.PlayerAuthClient;
 import si.feri.arenahub.teamservice.dto.TeamDTO.*;
 import si.feri.arenahub.teamservice.model.*;
+import si.feri.arenahub.teamservice.monitoring.ServiceLogger;
 import si.feri.arenahub.teamservice.repository.*;
 
 import java.time.Instant;
@@ -23,17 +24,20 @@ public class TeamService {
     private final TeamMemberRepository members;
     private final TeamInvitationRepository invitations;
     private final PlayerAuthClient playerAuth;
+    private final ServiceLogger logger;
 
     public TeamService(
             TeamRepository teams,
             TeamMemberRepository members,
             TeamInvitationRepository invitations,
-            PlayerAuthClient playerAuth
+            PlayerAuthClient playerAuth,
+            ServiceLogger logger
     ) {
         this.teams = teams;
         this.members = members;
         this.invitations = invitations;
         this.playerAuth = playerAuth;
+        this.logger = logger;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +89,7 @@ public class TeamService {
 
         Team team = teams.save(new Team(name, game, request.maxSize()));
         members.save(new TeamMember(team, actorId, TeamRole.CAPTAIN));
+        logger.info("Ustvarjena ekipa " + team.getId() + " (" + game + "), kapetan " + actorId);
 
         return getTeam(team.getId());
     }
@@ -135,6 +140,7 @@ public class TeamService {
                 request.role(),
                 Instant.now().plus(48, ChronoUnit.HOURS)
         ));
+        logger.info("Igralec " + request.playerId() + " povabljen v ekipo " + teamId);
 
         return invitationResponse(invitation);
     }
@@ -172,6 +178,7 @@ public class TeamService {
         ));
         invitation.setStatus(InvitationStatus.ACCEPTED);
         invitations.save(invitation);
+        logger.info("Igralec " + invitation.getPlayerId() + " se je pridružil ekipi " + team.getId());
 
         return new MemberResponse(invitation.getPlayerId(), invitation.getRole());
     }
@@ -222,6 +229,7 @@ public class TeamService {
         Team team = findTeam(teamId);
         requireCaptain(teamId, actorId);
         team.setRosterLocked(request.locked());
+        logger.info("Roster ekipe " + teamId + (request.locked() ? " zaklenjen" : " odklenjen"));
         return summary(teams.save(team));
     }
 
@@ -283,6 +291,7 @@ public class TeamService {
         }
 
         members.delete(member);
+        logger.info("Igralec " + playerId + " odstranjen iz ekipe " + teamId);
     }
 
     public void deleteTeam(UUID teamId, UUID actorId) {
@@ -292,6 +301,7 @@ public class TeamService {
         invitations.deleteAllByTeam_Id(teamId);
         members.deleteAllByTeam_Id(teamId);
         teams.delete(team);
+        logger.info("Izbrisana ekipa " + teamId);
     }
 
     private void requireCaptain(UUID teamId, UUID actorId) {
