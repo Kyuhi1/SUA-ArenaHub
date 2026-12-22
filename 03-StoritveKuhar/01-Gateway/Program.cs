@@ -4,9 +4,15 @@ using Scalar.AspNetCore;
 
 // Gateway – edina vstopna točka za Frontend: usmerja /api/* na storitve ekipe (YARP)
 // in združi podatke več storitev za pregled turnirja.
-const string CorrelationId = RabbitMqLogger.CorrelationHeader;
+const string CorrelationId = "X-Correlation-ID";
 var builder = WebApplication.CreateBuilder(args);
-builder.AddRabbitMqLogging();
+
+// Beleženje: v konzolo in v RabbitMQ (mapa Logging).
+builder.Logging.ClearProviders();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<LogQueue>();
+builder.Services.AddSingleton<ILoggerProvider, RabbitMqLoggerProvider>();
+builder.Services.AddHostedService<LogSender>();
 
 // Usmerjanje: poti in naslovi storitev so v appsettings.json (ReverseProxy).
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
@@ -27,11 +33,12 @@ AddServiceClient("match");
 
 var app = builder.Build();
 
-app.UseRequestLogging();
-app.Use((ctx, next) =>
+app.UseMiddleware<RequestLoggingMiddleware>(); // correlation ID in log vsake zahteve
+app.Use(async (context, next) =>
 {
-    ctx.Response.Headers[CorrelationId] = ctx.Request.Headers[CorrelationId];
-    return next();
+    // correlation ID vrne tudi v odgovoru
+    context.Response.Headers[CorrelationId] = context.Request.Headers[CorrelationId];
+    await next();
 });
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -59,9 +66,12 @@ app.MapGet("/api/tournaments/{id:guid}/overview", async (Guid id, HttpContext ct
 .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
 // Neuspeli klici Frontenda: brskalnik ne more do RabbitMQ, zato jih objavi Gateway.
-app.MapPost("/api/logs", (FrontendLog log, RabbitMqLogger logger) =>
+app.MapPost("/api/logs", (LogEntry log, LogQueue queue) =>
 {
-    logger.Write(new LogEntry(DateTime.UtcNow, "ERROR", log.Url, log.CorrelationId, "Frontend", log.Message));
+    log.Timestamp = DateTime.UtcNow;
+    log.Level = "ERROR";
+    log.Application = "Frontend";
+    queue.Add(log);
     return Results.NoContent();
 })
 .WithName("WriteFrontendLog")
@@ -95,5 +105,3 @@ void AddServiceClient(string cluster) =>
             client.BaseAddress = address;
         client.Timeout = TimeSpan.FromSeconds(2);
     });
-
-record FrontendLog(string Url, string CorrelationId, string Message);

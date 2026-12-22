@@ -31,7 +31,7 @@ Poti in naslovi so v `appsettings.json` (sekcija `ReverseProxy`), za lokalni zag
 
 ## Prečne funkcije
 - **Korelacijski ID:** Gateway prevzame glavo `X-Correlation-ID` ali ustvari novo, jo posreduje storitvam in vrne v odgovoru.
-- **Beleženje:** `RabbitMqLogger.cs` vsak log izpiše v konzolo in objavi v RabbitMQ (glej [Beleženje](../../README.md#beleženje-logging--messaging)).
+- **Beleženje:** koda v mapi `Logging` vsak log izpiše v konzolo in objavi v RabbitMQ (glej [Beleženje](../../README.md#beleženje-logging--messaging)).
 - **Napake:** v obliki ProblemDetails (RFC 9457).
 - **CORS:** dovoljen izvor razvojnega strežnika Vite (`http://localhost:5173`, nastavitev `Cors:Origins`).
 

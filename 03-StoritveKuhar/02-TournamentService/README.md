@@ -68,7 +68,7 @@ Posluša `MatchCompleted` iz Match Service na `POST /v1/events/match-completed` 
 Tekma, ki ni del bracketa, in ponovljen dogodek se prezreta (odgovor `204`).
 
 ## Beleženje
-`RabbitMqLogger.cs` vsak log izpiše v konzolo in objavi v RabbitMQ (glej [Beleženje](../../README.md#beleženje-logging--messaging)). Storitev prevzame `X-Correlation-ID` iz zahteve ali ustvari novega in ga pošlje v klicih Team, Rating in Match Service.
+Koda v mapi `Logging` vsak log izpiše v konzolo in objavi v RabbitMQ (glej [Beleženje](../../README.md#beleženje-logging--messaging)). Storitev prevzame `X-Correlation-ID` iz zahteve ali ustvari novega in ga pošlje v klicih Team, Rating in Match Service.
 
 ## Zagon
 

@@ -7,7 +7,13 @@ using TournamentService.Services;
 
 // Tournament Service – upravlja turnirje, prijave ekip in bracket (REST + PostgreSQL).
 var builder = WebApplication.CreateBuilder(args);
-builder.AddRabbitMqLogging();
+
+// Beleženje: v konzolo in v RabbitMQ (mapa Logging).
+builder.Logging.ClearProviders();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<LogQueue>();
+builder.Services.AddSingleton<ILoggerProvider, RabbitMqLoggerProvider>();
+builder.Services.AddHostedService<LogSender>();
 
 // API: controllerji, napake v obliki ProblemDetails (RFC 9457) in pogodba OpenAPI.
 builder.Services.AddControllers();
@@ -35,7 +41,7 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<TournamentDb>().Database.EnsureCreated();
 }
 
-app.UseRequestLogging();     // correlation ID in log vsake zahteve
+app.UseMiddleware<RequestLoggingMiddleware>(); // correlation ID in log vsake zahteve
 app.UseExceptionHandler();   // nepričakovana izjema → 500 brez internih podrobnosti
 app.UseStatusCodePages();    // prazni odgovori 4xx/5xx → ProblemDetails
 
@@ -54,8 +60,12 @@ app.Run();
 void AddServiceClient<TClient>(string name) where TClient : class =>
     builder.Services.AddHttpClient<TClient>((sp, client) =>
     {
-        var cid = sp.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request.Headers[RabbitMqLogger.CorrelationHeader].ToString();
-        client.DefaultRequestHeaders.TryAddWithoutValidation(RabbitMqLogger.CorrelationHeader, cid);
+        HttpContext? context = sp.GetRequiredService<IHttpContextAccessor>().HttpContext;
+        if (context != null)
+        {
+            string correlationId = context.Request.Headers["X-Correlation-ID"].ToString();
+            client.DefaultRequestHeaders.TryAddWithoutValidation("X-Correlation-ID", correlationId);
+        }
         if (Uri.TryCreate(builder.Configuration[$"Services:{name}"], UriKind.Absolute, out var address))
             client.BaseAddress = address;
         client.Timeout = TimeSpan.FromSeconds(2);
