@@ -1,12 +1,10 @@
-import logging
 import os
 import uuid
 
 import httpx
 
 from .models import Match
-
-logger = logging.getLogger("uvicorn.error")
+from .monitoring import correlation_headers, log
 
 SUBSCRIBERS = [url.strip() for url in os.getenv("MATCH_COMPLETED_SUBSCRIBERS", "").split(",") if url.strip()]
 TIMEOUT = float(os.getenv("EVENT_TIMEOUT_SECONDS", "2"))
@@ -32,11 +30,14 @@ def match_completed_payload(match: Match) -> dict:
 
 def publish_match_completed(match: Match, authorization: str | None):
     payload = match_completed_payload(match)
-    headers = {"Authorization": authorization} if authorization else {}
+    log("INFO", f"Match {match.id} COMPLETED {match.score_a}:{match.score_b}, winner {match.winner_team_id}")
+    headers = correlation_headers()
+    if authorization:
+        headers["Authorization"] = authorization
     for url in SUBSCRIBERS:
         try:
             response = httpx.post(url, json=payload, headers=headers, timeout=TIMEOUT)
             response.raise_for_status()
-            logger.info("MatchCompleted %s delivered to %s", match.id, url)
+            log("INFO", f"MatchCompleted {match.id} delivered to {url}")
         except httpx.HTTPError as exc:
-            logger.error("MatchCompleted %s not delivered to %s: %s", match.id, url, exc)
+            log("ERROR", f"MatchCompleted {match.id} not delivered to {url}: {exc}")

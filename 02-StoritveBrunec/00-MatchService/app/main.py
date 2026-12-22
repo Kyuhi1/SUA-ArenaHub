@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .auth import require_jwt
 from .db import Base, engine, get_db
 from .events import publish_match_completed
+from .monitoring import log, log_requests
 from .seed import seed
 from .logic import (
     complete_match,
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="ArenaHub Match Service", version="1.0.0", lifespan=lifespan)
+app.middleware("http")(log_requests)
 service_router = APIRouter(prefix="/v1")
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_jwt)])
 
@@ -66,6 +68,7 @@ def create_match(body: MatchCreate, db: Session = Depends(get_db)):
     match = Match(**data, status=MatchStatus.SCHEDULED.value)
     db.add(match)
     db.commit()
+    log("INFO", f"Match {match.id} created ({match.game}, round {match.round}), status SCHEDULED")
     return match
 
 
@@ -100,6 +103,7 @@ def propose_schedule(match_id: uuid.UUID, body: ScheduleProposal, db: Session = 
     match.proposed_at = body.proposed_at
     match.proposed_by_team_id = body.team_id
     db.commit()
+    log("INFO", f"Match {match.id}: team {body.team_id} proposed {body.proposed_at.isoformat()}")
     return match
 
 
@@ -117,6 +121,7 @@ def confirm_schedule(match_id: uuid.UUID, body: ScheduleConfirm, db: Session = D
     match.proposed_by_team_id = None
     match.status = MatchStatus.READY.value
     db.commit()
+    log("INFO", f"Match {match.id} status READY, scheduled at {match.scheduled_at.isoformat()}")
     return match
 
 
@@ -126,6 +131,7 @@ def start_match(match_id: uuid.UUID, db: Session = Depends(get_db)):
     require_status(match, MatchStatus.READY)
     match.status = MatchStatus.IN_PROGRESS.value
     db.commit()
+    log("INFO", f"Match {match.id} status IN_PROGRESS")
     return match
 
 
@@ -151,6 +157,9 @@ def report_result(match_id: uuid.UUID, body: ResultReport, request: Request, db:
     else:
         open_dispute(db, match, body.team_id, "Reported results do not match")
     db.commit()
+    log("INFO", f"Match {match.id}: team {body.team_id} reported {body.score_a}:{body.score_b}, status {match.status}")
+    if match.status == MatchStatus.DISPUTED.value:
+        log("WARN", f"Match {match.id} DISPUTED: reported results do not match")
     if match.status == MatchStatus.COMPLETED.value:
         publish_match_completed(match, request.headers.get("Authorization"))
     return match
@@ -164,6 +173,7 @@ def create_dispute(match_id: uuid.UUID, body: DisputeCreate, db: Session = Depen
     require_team(match, body.team_id)
     dispute = open_dispute(db, match, body.team_id, body.reason, body.evidence_url)
     db.commit()
+    log("WARN", f"Match {match.id} DISPUTED: dispute {dispute.id} opened by team {body.team_id}")
     return dispute
 
 
@@ -198,6 +208,7 @@ def resolve_dispute(match_id: uuid.UUID, dispute_id: int, body: DisputeResolve, 
         dispute.resolution = body.resolution or f"Final score set to {body.score_a}:{body.score_b}"
     dispute.status = DisputeStatus.RESOLVED.value
     db.commit()
+    log("INFO", f"Dispute {dispute.id} resolved ({dispute.resolution}), match {match.id} status {match.status}")
     if match.status == MatchStatus.COMPLETED.value:
         publish_match_completed(match, request.headers.get("Authorization"))
     return match
@@ -214,6 +225,7 @@ def forfeit_match(match_id: uuid.UUID, body: ForfeitRequest, request: Request, d
     else:
         complete_match(match, 1, 0)
     db.commit()
+    log("WARN", f"Match {match.id} forfeited by team {body.team_id}")
     if match.status == MatchStatus.COMPLETED.value:
         publish_match_completed(match, request.headers.get("Authorization"))
     return match
