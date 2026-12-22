@@ -96,12 +96,13 @@ async function refresh(s: Session) {
 
 // ProblemDetails (title/detail), FastAPI (detail) ali Spring (message/error)
 async function errorMessage(res: Response) {
-  const fallback = res.status >= 502 ? 'Storitev trenutno ni dosegljiva.' : `Napaka ${res.status}`
+  // Gateway vrne 502 ali 504, ko storitev ne deluje oz. ne odgovori
+  if (res.status === 502 || res.status === 504) return 'Storitev trenutno ni dosegljiva.'
+  const fallback = `Napaka ${res.status}`
   try {
     const e = await res.json()
     const detail = Array.isArray(e.detail) ? e.detail.map((d: { msg: string }) => d.msg).join(', ') : e.detail
-    // 502 in 504 Gatewaya imata samo naslov ("Bad Gateway"), zato velja naše sporočilo
-    return detail || e.message || (res.status < 502 && (e.title || e.error)) || fallback
+    return detail || e.message || e.title || e.error || fallback
   } catch {
     return fallback
   }
