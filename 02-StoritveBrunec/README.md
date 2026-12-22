@@ -98,8 +98,8 @@ Match, Rating ──► exchange brunec.logs (fanout)   ──► vrsta brunec.l
 
 Moj Status Monitor ([02-StatusMonitor](02-StatusMonitor/)) ima enake poti kot Maticov (`POST/GET /heartbeat`, `GET /heartbeat/{imeStoritve}`, `GET /heartbeat/{imeStoritve}/history`). Match, Rating in Log Service 5 s po zagonu in nato vsakih 30 s pošljejo heartbeat na vse naslove `HEARTBEAT_URL_*`; prazni se preskočijo, napaka ne vpliva na storitev.
 
-- Naslov na Renderju: `https://<ime>.onrender.com` (glej [navodila za namestitev](02-StatusMonitor/README.md#namestitev-v-oblak-render)), Swagger `/docs`.
-- Naslov za `.env`: `HEARTBEAT_URL_BRUNEC=https://<ime>.onrender.com/heartbeat`.
+- Naslov na Renderju: https://arenahub-status-brunec.onrender.com (Swagger: https://arenahub-status-brunec.onrender.com/docs; navodila za namestitev: [02-StatusMonitor](02-StatusMonitor/README.md#namestitev-v-oblak-render)).
+- Naslov za `.env`: `HEARTBEAT_URL_BRUNEC=https://arenahub-status-brunec.onrender.com/heartbeat`.
 
 ## Integracija v celoten sistem
 
@@ -111,11 +111,11 @@ Korenskega `docker-compose.yml` ni treba spreminjati (RabbitMQ že obstaja, nove
 
 1. **`.env.example` in `.env` (koren):** vpis mojega Status Monitorja
    ```env
-   HEARTBEAT_URL_BRUNEC=https://<ime>.onrender.com/heartbeat
+   HEARTBEAT_URL_BRUNEC=https://arenahub-status-brunec.onrender.com/heartbeat
    ```
 2. **`README.md` (koren), tabela *Storitve in naslovi*:**
    ```
-   | Status Monitor Brunec (v oblaku) | https://<ime>.onrender.com/docs | `/openapi.json` | Render |
+   | Status Monitor Brunec (v oblaku) | https://arenahub-status-brunec.onrender.com/docs | `/openapi.json` | Render |
    | Log Service Brunec | http://localhost:8004/docs | `/openapi.json` | Docker, `localhost:5437` |
    ```
    in v razdelku *Beleženje* stavek »Loge trenutno pošiljajo …« dopolniti z Match in Rating Service.

@@ -2,7 +2,7 @@
 
 **Lastnik:** Tilen Brunec
 **Tehnologije:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL
-**Oblak:** Render (Docker storitev in baza PostgreSQL)
+**Oblak:** Render (Docker storitev in baza PostgreSQL), https://arenahub-status-brunec.onrender.com (Swagger: `/docs`)
 **Vrata:** `$PORT` (Render), privzeto 8000
 **OpenAPI:** `/openapi.json`, Swagger UI: `/docs`
 
@@ -53,12 +53,12 @@ Repozitorij je javen, zato Render sliko zgradi neposredno iz njega (Docker Hub n
    - Root Directory: `02-StoritveBrunec/02-StatusMonitor`
    - Health Check Path: `/health`
    - Environment Variables: `DATABASE_URL` = Internal Database URL iz koraka 2, `HEARTBEAT_TIMEOUT_SECONDS` = `90`
-4. Po deployu preveri `https://<ime>.onrender.com/docs` in pošlji testni heartbeat:
+4. Po deployu preveri `https://arenahub-status-brunec.onrender.com/docs` in pošlji testni heartbeat:
    ```bash
-   curl -X POST https://<ime>.onrender.com/heartbeat -H "Content-Type: application/json" -d '{"imeStoritve":"test","status":"UP","odzivniCasMs":1}'
-   curl https://<ime>.onrender.com/heartbeat
+   curl -X POST https://arenahub-status-brunec.onrender.com/heartbeat -H "Content-Type: application/json" -d '{"imeStoritve":"test","status":"UP","odzivniCasMs":1}'
+   curl https://arenahub-status-brunec.onrender.com/heartbeat
    ```
-5. V korenski `.env` vpiši `HEARTBEAT_URL_BRUNEC=https://<ime>.onrender.com/heartbeat`, naslov pošlji ekipi in zaženi `docker compose up --build -d`.
+5. V korenski `.env` vpiši `HEARTBEAT_URL_BRUNEC=https://arenahub-status-brunec.onrender.com/heartbeat`, naslov pošlji ekipi in zaženi `docker compose up --build -d`.
 
 ### Blueprint
 Namesto korakov 2 in 3: *New → Blueprint*, repozitorij `Kyuhi1/SUA-ArenaHub`, Blueprint Path `02-StoritveBrunec/02-StatusMonitor/render.yaml`. Ustvari bazo in storitev z enakimi nastavitvami.
