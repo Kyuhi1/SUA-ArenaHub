@@ -9,7 +9,7 @@ Idejna zasnova: [00-Documentation/00-IdejaProjekta.pdf](00-Documentation/00-Idej
 
 | Član | Storitve | Tehnologije | Mapa |
 |---|---|---|---|
-| Matic Kuhar | Frontend, Frontend API (API Gateway), Tournament Service | C# (ASP.NET Core, REST), Vite + React | [03-StoritveKuhar](03-StoritveKuhar/) |
+| Matic Kuhar | Frontend, Frontend API (API Gateway), Tournament Service, Log Service | C# (ASP.NET Core, REST), Vite + React | [03-StoritveKuhar](03-StoritveKuhar/) |
 | Tilen Brunec | Match Service, Rating Service | Python, FastAPI | [02-StoritveBrunec](02-StoritveBrunec/) |
 | Patrik Bevc | Player & Auth Service, Team Service | Java, Spring Boot | [01-StoritveBevc](01-StoritveBevc/) |
 
@@ -58,10 +58,29 @@ Vse ukaze poganjaj iz **korena repozitorija** (mapa, v kateri je ta README).
 | Tournament Service | http://localhost:8081/scalar | `/openapi/v1.json` | Docker, `localhost:5433` |
 | Match Service | http://localhost:8002/docs | `/openapi.json` | Docker, `localhost:5434` |
 | Rating Service | http://localhost:8003/docs | `/openapi.json` | Docker, `localhost:5435` |
+| Log Service | http://localhost:8084/scalar | `/openapi/v1.json` | Docker, `localhost:5436` |
 | Player & Auth Service | http://localhost:8082/swagger-ui/index.html | `/v3/api-docs` | Supabase |
 | Team Service | http://localhost:8083/swagger-ui/index.html | `/v3/api-docs` | Supabase |
 
 Znotraj Dockerja se storitve kličejo po imenih (`tournament-service:8080`, `match-service:8000`, `rating-service:8000`, `player-auth-service:8080`, `team-service:8080`).
+
+### Beleženje (Logging & Messaging)
+
+Storitve loge objavljajo v RabbitMQ (`rabbitmq:5672`, upravljalni vmesnik http://localhost:15672, uporabnik in geslo `arenahub`). Tam čakajo, dokler jih Log Service ob klicu `POST /logs` ne prenese v svojo bazo.
+
+```
+Frontend ──► Gateway ──► exchange arenahub.logs (fanout) ──► vrsta arenahub.logging ──► Log Service ──► log-db
+             Tournament ──►┘
+```
+
+- **Correlation ID:** glava `X-Correlation-ID`. Storitev jo prevzame iz zahteve (ali ustvari novo) in pošlje v vseh svojih klicih.
+- **Zapis v konzoli:** `2026-12-22 16:26:04,797 INFO http://localhost:8080/api/tournaments Correlation: 123 [Gateway] - GET → 200 (12 ms)`
+- **Sporočilo v RabbitMQ** je JSON, vsa polja so obvezna, čas je v UTC, `level` je `INFO`, `WARN` ali `ERROR`:
+  ```json
+  {"timestamp":"2026-12-22T16:26:04.797Z","level":"INFO","url":"http://...","correlationId":"123","application":"Gateway","message":"GET → 200 (12 ms)"}
+  ```
+
+Loge trenutno pošiljajo Frontend, Gateway in Tournament Service. Ostale storitve se priključijo tako, da sporočilo v tej obliki objavijo na exchange `arenahub.logs` (trajen, `fanout`).
 
 ### Skupna pravila podatkov
 
@@ -132,6 +151,15 @@ Napake: ekipa proti sami sebi → `400`; `POST /v1/matches/D8/start` (tekma še 
 | 3 | `GET /v1/teams/{neobstoječ UUID}` | `404` |
 | 4 | `GET /v1/teams/3` | `400` – ID mora biti UUID |
 
+### Log Service – `http://localhost:8084`
+
+| # | Zahteva | Pričakovano |
+|---|---|---|
+| 1 | `GET http://localhost:8080/api/tournaments` z glavo `X-Correlation-ID: demo-123` | `200`; log čaka v RabbitMQ |
+| 2 | `POST /logs` | `200`, `{"saved": n}`; vrsta se izprazni |
+| 3 | `GET /logs/{danes}/{danes}` (npr. `/logs/2026-12-22/2026-12-22`) | `200`; klic `demo-123` je v logih storitev `Gateway` in `TournamentService` |
+| 4 | `DELETE /logs` | `204`, baza je prazna |
+
 ### Neodvisnost storitev (izpadi)
 
 Vsaka storitev potrebuje samo svojo bazo; storitve drugih članov so opcijske. Preizkusi iz korena:
@@ -143,6 +171,7 @@ Vsaka storitev potrebuje samo svojo bazo; storitve drugih članov so opcijske. P
 | Rating ne deluje → Tournament | `docker compose stop rating-service`, nato start turnirja | `200`, naključni seeding, v `docker compose logs tournament-service` opozorilo |
 | Rating ne deluje → Match | `docker compose stop rating-service`, nato zaključi tekmo | tekma je `COMPLETED`, v `docker compose logs match-service` »MatchCompleted … not delivered« |
 | Match ne deluje | `docker compose stop match-service`, nato start turnirja | turnir se začne, tekme ostanejo brez `matchId` (opozorilo v dnevniku); Rating deluje normalno |
+| RabbitMQ ne deluje | `docker compose stop rabbitmq`, nato poljubna zahteva | storitve delujejo, logi čakajo v pomnilniku in se pošljejo po `docker compose start rabbitmq`; `POST /logs` vrne `503` |
 | Baza izpade med delovanjem | `docker compose stop tournament-db` | `/health` → `503`, zahteve → `500`; po `docker compose start tournament-db` se storitev obnovi sama |
 | Baza ni dosegljiva ob zagonu storitve | `docker compose stop tournament-db && docker compose restart tournament-service` | storitev se ponovno zaganja (`Restarting`), po `docker compose start tournament-db` je `(healthy)` |
 
