@@ -9,6 +9,7 @@ Spletni uporabniški vmesnik ArenaHub v temi "Lobby Versus". Komunicira izključ
 ## Povezava s storitvami
 - **Klici:** `src/api.ts` (`api()` za dejanja, `useApi()` za nalaganje). Vse poti gredo na `/api/...`; v razvoju jih Vite proxy pošlje na Gateway (`localhost:8080`).
 - **Prijava (JWT):** Player & Auth vrne access in refresh žeton, ki se hranita v `localStorage`. Vsak klic pošlje `Authorization: Bearer …`; ob 401 se žeton enkrat osveži (`/auth/refresh`), sicer sledi preusmeritev na `/prijava`. Brez prijave so vse strani preusmerjene na prijavo.
+- **Beleženje:** vsak klic dobi svoj `X-Correlation-ID`; neuspeli klic se zabeleži na `POST /api/logs` (Gateway ga objavi v RabbitMQ).
 - **Imena ekip:** `src/teams.tsx` naloži ekipe iz Team Service za vse strani. Če ekipe Team Service ne pozna (testni podatki storitev še niso usklajeni), se prikaže kratek ID, npr. `Ekipa a000…01`.
 - **Napake** storitev (ProblemDetails, FastAPI, Spring) se prikažejo kot berljivo sporočilo na strani.
 

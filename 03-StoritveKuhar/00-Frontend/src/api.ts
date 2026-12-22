@@ -49,12 +49,14 @@ export class ApiError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status }
 }
 
-/** Kliče /api{path}; doda JWT, ob 401 enkrat osveži žeton, napako pretvori v berljivo sporočilo. */
+/** Kliče /api{path}; doda JWT in X-Correlation-ID, ob 401 enkrat osveži žeton, napako pretvori v berljivo sporočilo. */
 export async function api<T>(path: string, method = 'GET', body?: unknown, retry = true): Promise<T> {
   const s = session.get()
+  const correlationId = crypto.randomUUID()
   const res = await fetch(`/api${path}`, {
     method,
     headers: {
+      'X-Correlation-ID': correlationId,
       ...(body !== undefined && { 'Content-Type': 'application/json' }),
       ...(s && { Authorization: `Bearer ${s.accessToken}` }),
     },
@@ -66,8 +68,21 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, retry
     session.clear()
     location.assign('/prijava')
   }
-  if (!res.ok) throw new ApiError(res.status, await errorMessage(res))
+  if (!res.ok) {
+    const message = await errorMessage(res)
+    logError(path, correlationId, `${method} → ${res.status}: ${message}`)
+    throw new ApiError(res.status, message)
+  }
   return res.status === 204 ? (undefined as T) : res.json()
+}
+
+/** Neuspeli klic zabeleži v RabbitMQ (prek Gatewaya); izpad beleženja ne vpliva na uporabnika. */
+function logError(path: string, correlationId: string, message: string) {
+  fetch('/api/logs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Correlation-ID': correlationId },
+    body: JSON.stringify({ url: `${location.origin}/api${path}`, correlationId, message }),
+  }).catch(() => {})
 }
 
 async function refresh(s: Session) {
@@ -81,7 +96,9 @@ async function refresh(s: Session) {
 
 // ProblemDetails (title/detail), FastAPI (detail) ali Spring (message/error)
 async function errorMessage(res: Response) {
-  const fallback = res.status >= 502 ? 'Storitev trenutno ni dosegljiva.' : `Napaka ${res.status}`
+  // Gateway vrne 502 ali 504, ko storitev ne deluje oz. ne odgovori
+  if (res.status === 502 || res.status === 504) return 'Storitev trenutno ni dosegljiva.'
+  const fallback = `Napaka ${res.status}`
   try {
     const e = await res.json()
     const detail = Array.isArray(e.detail) ? e.detail.map((d: { msg: string }) => d.msg).join(', ') : e.detail

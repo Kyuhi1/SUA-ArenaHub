@@ -1,10 +1,18 @@
 using System.Text.Json;
+using ArenaHub.Logging;
 using Scalar.AspNetCore;
 
 // Gateway – edina vstopna točka za Frontend: usmerja /api/* na storitve ekipe (YARP)
 // in združi podatke več storitev za pregled turnirja.
 const string CorrelationId = "X-Correlation-ID";
 var builder = WebApplication.CreateBuilder(args);
+
+// Beleženje: v konzolo in v RabbitMQ (mapa Logging).
+builder.Logging.ClearProviders();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<LogQueue>();
+builder.Services.AddSingleton<ILoggerProvider, RabbitMqLoggerProvider>();
+builder.Services.AddHostedService<LogSender>();
 
 // Usmerjanje: poti in naslovi storitev so v appsettings.json (ReverseProxy).
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
@@ -25,20 +33,16 @@ AddServiceClient("match");
 
 var app = builder.Build();
 
+app.UseMiddleware<RequestLoggingMiddleware>(); // correlation ID in log vsake zahteve
+app.Use(async (context, next) =>
+{
+    // correlation ID vrne tudi v odgovoru
+    context.Response.Headers[CorrelationId] = context.Request.Headers[CorrelationId];
+    await next();
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
-
-// Korelacijski ID: prevzame X-Correlation-ID ali ustvari novega, ga posreduje storitvam
-// (YARP prenese glave zahteve) in vrne v odgovoru – en klic je sledljiv skozi vse loge.
-app.Use(async (ctx, next) =>
-{
-    var id = ctx.Request.Headers[CorrelationId].FirstOrDefault() ?? Guid.NewGuid().ToString();
-    ctx.Request.Headers[CorrelationId] = id;
-    ctx.Response.Headers[CorrelationId] = id;
-    using (app.Logger.BeginScope(new Dictionary<string, object> { [CorrelationId] = id }))
-        await next();
-});
 
 app.MapOpenApi();            // pogodba: /openapi/v1.json
 app.MapScalarApiReference(); // dokumentacija: /scalar
@@ -60,6 +64,18 @@ app.MapGet("/api/tournaments/{id:guid}/overview", async (Guid id, HttpContext ct
 .Produces(StatusCodes.Status200OK)
 .ProducesProblem(StatusCodes.Status404NotFound)
 .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+// Neuspeli klici Frontenda: brskalnik ne more do RabbitMQ, zato jih objavi Gateway.
+app.MapPost("/api/logs", (LogEntry log, LogQueue queue) =>
+{
+    log.Timestamp = DateTime.UtcNow;
+    log.Level = "ERROR";
+    log.Application = "Frontend";
+    queue.Add(log);
+    return Results.NoContent();
+})
+.WithName("WriteFrontendLog")
+.WithSummary("Zabeleži neuspeli klic Frontenda.");
 
 app.MapReverseProxy();
 
