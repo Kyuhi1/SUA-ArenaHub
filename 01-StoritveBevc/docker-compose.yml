@@ -1,10 +1,19 @@
 # Storitve Patrika Bevca. Podatki so v Supabase (PostgreSQL v oblaku), zato lokalne baze ni.
 # Povezava do baze je v .env posamezne storitve (DB_HOST, DB_USERNAME, DB_PASSWORD) – predloga je .env.example.
+# Logi gredo v RabbitMQ iz korenskega docker-compose.yml (brez depends_on: ob izpadu storitev poskuša znova),
+# heartbeati na naslove HEARTBEAT_URL_* iz korenskega .env.
 services:
   player-auth-service:
     build: ./00-PlayerAuthService
     restart: unless-stopped
     env_file: ./00-PlayerAuthService/.env
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: arenahub
+      SPRING_RABBITMQ_PASSWORD: arenahub
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8082:8080"
     volumes:
@@ -26,6 +35,12 @@ services:
       SERVICES_PLAYER_AUTH_BASE_URL: http://player-auth-service:8080
       PLAYER_AUTH_JWK_SET_URI: http://player-auth-service:8080/.well-known/jwks.json
       JWT_ISSUER: http://localhost:8080
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: arenahub
+      SPRING_RABBITMQ_PASSWORD: arenahub
+      HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
+      HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
+      HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
     ports:
       - "8083:8080"
     healthcheck:

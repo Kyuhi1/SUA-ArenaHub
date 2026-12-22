@@ -53,6 +53,21 @@ OpenAPI dokumentacija je na `/v3/api-docs` oziroma `/v3/api-docs.yaml`, Swagger 
 - **REST klic:** Team Service pokliče `GET /v1/players/{playerId}/status` in pri tem posreduje veljaven access JWT. Preveri, ali je igralec aktiven, preden mu pošlje povabilo ali ga doda v roster.
 - **Načrtovan dogodek:** ob prepovedi igralca naj bi storitev objavila `PlayerBanned`. Team Service bi dogodek uporabil za označitev članstva kot neaktivnega. Objavljanje in poraba dogodka še nista implementirana; skupina mora uskladiti posrednika sporočil in shemo dogodka.
 
+## Beleženje in heartbeat
+
+Paket `monitoring` je v Player & Auth in Team Service enak (razlikuje se samo ime storitve v `arenahub.application-name`).
+
+- **Correlation ID:** `RequestLogFilter` prevzame glavo `X-Correlation-ID` iz zahteve ali ustvari novo in jo vrne v odgovoru. Teče pred Spring Security, zato zabeleži tudi zavrnjene zahteve (401, 403).
+- **Log vsake zahteve** (razen healthchecka `/v3/api-docs`) in pomembnih dogodkov (registracija, ponovna uporaba refresh žetona, sprememba vloge ali statusa igralca) se izpiše v konzolo in pošlje v RabbitMQ:
+  ```
+  2026-12-22 17:43:50,500 INFO http://localhost:8082/v1/players/b0000000-0000-4000-8000-000000000001/status Correlation: test-1 [PlayerAuthService] - GET → 200 (32 ms)
+  ```
+  V RabbitMQ gre kot JSON na exchange `arenahub.logs` (fanout), od tam v vrsto `arenahub.logging`, iz katere jih prenese Log Service (`POST http://localhost:8084/logs`). Storitev ob prvi povezavi ustvari exchange, vrsto in njuno povezavo, če še ne obstajajo.
+- **Izpad RabbitMQ:** zahteve delujejo normalno, logi čakajo v pomnilniku (največ 10000) in se pošljejo, ko je RabbitMQ spet dosegljiv; v konzoli se izpiše »RabbitMQ ni dosegljiv«.
+- **Heartbeat:** vsakih 30 s storitev preveri svoj `/v3/api-docs` in `{"imeStoritve": "...", "status": "UP", "odzivniCasMs": 42}` pošlje na vse neprazne naslove `HEARTBEAT_URL_KUHAR`, `HEARTBEAT_URL_BEVC`, `HEARTBEAT_URL_BRUNEC`.
+
+Naslov RabbitMQ in naslove Status Monitorjev v Dockerju nastavi `01-StoritveBevc/docker-compose.yml` (`SPRING_RABBITMQ_*`, `HEARTBEAT_URL_*` iz korenskega `.env`). Lokalno se storitev poveže na `localhost:5672`; brez RabbitMQ deluje, logi le čakajo v pomnilniku.
+
 ## Zagon
 
 ### Lokalno

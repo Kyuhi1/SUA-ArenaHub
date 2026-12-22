@@ -17,7 +17,7 @@ Storitev upravlja ekipe, njihove člane in pravila članstva. Podpira vloge kape
 - Kapetana ni mogoče odstraniti, dokler se njegova vloga ne prenese.
 - Team Service preveri igralca prek Player & Auth Service.
 - Statistika ekipe vsebuje število zmag in porazov. Posodabljanje ob dogodku `MatchCompleted` še ni implementirano.
-- REST poti trenutno niso zaščitene z JWT.
+- Vse REST poti zahtevajo veljaven access JWT iz Player & Auth Service (ključi z `/.well-known/jwks.json`).
 
 ## API
 
@@ -41,9 +41,24 @@ OpenAPI dokumentacija je na `/v3/api-docs` (YAML: `/v3/api-docs.yaml`), Swagger 
 
 ## Dogodki in povezovanje storitev
 
-- **REST klic:** Team Service pokliče Player & Auth Service prek `GET /v1/players/{playerId}` in preveri, ali igralec obstaja. Ta pot mora biti implementirana v Player & Auth Service.
+- **REST klic:** Team Service pokliče Player & Auth Service prek `GET /v1/players/{playerId}/status` in preveri, ali je igralec aktiven. Posreduje access JWT in `X-Correlation-ID` prejete zahteve, zato je klic v logih obeh storitev pod istim correlation ID.
 - **Prejeti dogodek:** načrtovano je, da Match Service objavi `MatchCompleted`, Team Service pa na podlagi izida posodobi zmage in poraze.
 - Posrednika sporočil in natančno shemo dogodka `MatchCompleted` skupina določi skupaj. Poraba dogodka še ni implementirana.
+
+## Beleženje in heartbeat
+
+Paket `monitoring` je enak kot v [Player & Auth Service](../00-PlayerAuthService/README.md#beleženje-in-heartbeat) (razlikuje se samo ime storitve v `arenahub.application-name`).
+
+- **Correlation ID:** `RequestLogFilter` prevzame glavo `X-Correlation-ID` iz zahteve ali ustvari novo in jo vrne v odgovoru. Teče pred Spring Security, zato zabeleži tudi zavrnjene zahteve (401, 403).
+- **Log vsake zahteve** (razen healthchecka `/v3/api-docs`) in pomembnih dogodkov (nova ali izbrisana ekipa, povabilo, nov ali odstranjen član, zaklep rosterja, nedosegljiv Player & Auth Service) se izpiše v konzolo in pošlje v RabbitMQ:
+  ```
+  2026-12-22 17:43:50,557 INFO http://localhost:8083/v1/teams Correlation: test-1 [TeamService] - POST → 201 (236 ms)
+  ```
+  V RabbitMQ gre kot JSON na exchange `arenahub.logs` (fanout), od tam v vrsto `arenahub.logging`, iz katere jih prenese Log Service (`POST http://localhost:8084/logs`). Storitev ob prvi povezavi ustvari exchange, vrsto in njuno povezavo, če še ne obstajajo.
+- **Izpad RabbitMQ:** zahteve delujejo normalno, logi čakajo v pomnilniku (največ 10000) in se pošljejo, ko je RabbitMQ spet dosegljiv; v konzoli se izpiše »RabbitMQ ni dosegljiv«.
+- **Heartbeat:** vsakih 30 s storitev preveri svoj `/v3/api-docs` in `{"imeStoritve": "...", "status": "UP", "odzivniCasMs": 42}` pošlje na vse neprazne naslove `HEARTBEAT_URL_KUHAR`, `HEARTBEAT_URL_BEVC`, `HEARTBEAT_URL_BRUNEC`.
+
+Naslov RabbitMQ in naslove Status Monitorjev v Dockerju nastavi `01-StoritveBevc/docker-compose.yml` (`SPRING_RABBITMQ_*`, `HEARTBEAT_URL_*` iz korenskega `.env`). Lokalno se storitev poveže na `localhost:5672`; brez RabbitMQ deluje, logi le čakajo v pomnilniku.
 
 ## Zagon
 

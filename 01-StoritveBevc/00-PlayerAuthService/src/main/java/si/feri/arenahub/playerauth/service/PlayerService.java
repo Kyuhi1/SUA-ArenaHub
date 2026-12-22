@@ -10,6 +10,7 @@ import si.feri.arenahub.playerauth.model.gameAccount.GameAccount;
 import si.feri.arenahub.playerauth.model.user.User;
 import si.feri.arenahub.playerauth.model.user.UserRole;
 import si.feri.arenahub.playerauth.model.user.UserStatus;
+import si.feri.arenahub.playerauth.monitoring.ServiceLogger;
 import si.feri.arenahub.playerauth.repository.GameAccountRepository;
 import si.feri.arenahub.playerauth.repository.UserRepository;
 
@@ -22,15 +23,18 @@ public class PlayerService {
     private final UserRepository users;
     private final GameAccountRepository accounts;
     private final AuthService authService;
+    private final ServiceLogger logger;
 
     public PlayerService(
             UserRepository userRepository,
             GameAccountRepository accounts,
-            AuthService authService
+            AuthService authService,
+            ServiceLogger logger
     ) {
         this.users = userRepository;
         this.accounts = accounts;
         this.authService = authService;
+        this.logger = logger;
     }
 
     @Transactional
@@ -90,6 +94,7 @@ public class PlayerService {
 
         User user = requireUser(id);
         user.setUserRole(role);
+        logger.info("Vloga igralca " + id + " spremenjena v " + role);
         return toAdminResponse(user);
     }
 
@@ -108,6 +113,7 @@ public class PlayerService {
         if(status != UserStatus.ACTIVE) {
             authService.revokeAllForUser(id);
         }
+        logger.info("Status igralca " + id + " spremenjen v " + status);
 
         return toAdminResponse(user);
     }
@@ -174,6 +180,7 @@ public class PlayerService {
         User user = requireUser(id);
         user.setUserStatus(UserStatus.DELETED);
         authService.revokeAllForUser(id);
+        logger.info("Igralec " + id + " deaktiviran");
     }
 
     private User requireUser(UUID uuid) {
