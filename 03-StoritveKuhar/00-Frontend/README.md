@@ -67,4 +67,4 @@ docker compose up -d --build frontend
 
 Aplikacija je na http://localhost:3000.
 
-Naslov Status Monitorja za stran `/status` pride iz `HEARTBEAT_URL_KUHAR` (`03-StoritveKuhar/.env`). Vgradi se ob gradnji, zato po spremembi znova zgradi sliko. Pri `npm run dev` ga nastavi z `VITE_HEARTBEAT_URL`.
+Naslov Status Monitorja za stran `/status` pride iz `HEARTBEAT_URL_KUHAR` (korenski `.env`). Vgradi se ob gradnji, zato po spremembi znova zgradi sliko. Pri `npm run dev` ga nastavi z `VITE_HEARTBEAT_URL`.
