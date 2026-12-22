@@ -100,7 +100,7 @@ Nastavitve za ta način so v `appsettings.Development.json`: baza na `localhost:
 
 Testni podatki se naložijo sami (`SeedTestData`) in uporabljajo skupne testne ID-je (korenski README): turnir **FERI CS2 Winter Cup** (`c0000000-0000-4000-8000-000000000001`) je v stanju `REGISTRATION`, ekipi `a0000000-…-000000000001` in `a0000000-…-000000000002` sta že prijavljeni.
 
-Najhitreje testiraš v Scalarju ali z `TournamentService.http` (nastavi `@host = http://localhost:8081`). Priporočen vrstni red:
+Najhitreje testiraš v Scalarju. Priporočen vrstni red:
 
 1. `GET /v1/tournaments?status=REGISTRATION` – turnir FERI CS2 Winter Cup.
 2. `POST /v1/tournaments/c0000000-0000-4000-8000-000000000001/start` → `200` in bracket ekipa 1 – ekipa 2; seeda določi rating iz Rating Service, tekma je ustvarjena v Match Service (`matchId`). V `docker compose logs tournament-service` je vrstica »seeding po ratingu«.

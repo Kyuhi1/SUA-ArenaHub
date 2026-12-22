@@ -25,9 +25,6 @@ services:
     environment:
       ConnectionStrings__TournamentDb: Host=tournament-db;Database=tournament;Username=${TOURNAMENT_DB_USER:-tournament};Password=${TOURNAMENT_DB_PASSWORD:-tournament};Gss Encryption Mode=Disable
       SeedTestData: "true"
-      Services__Team: http://team-service:8080/
-      Services__Rating: http://rating-service:8000/   # Rating Service (FastAPI) posluša na 8000
-      Services__Match: http://match-service:8000/
       HEARTBEAT_URL_KUHAR: ${HEARTBEAT_URL_KUHAR:-}
       HEARTBEAT_URL_BEVC: ${HEARTBEAT_URL_BEVC:-}
       HEARTBEAT_URL_BRUNEC: ${HEARTBEAT_URL_BRUNEC:-}
