@@ -39,7 +39,7 @@ Je lastnik podatkov o turnirjih; druge storitve do njih dostopajo samo prek tega
 | GET | `/v1/tournaments/{id}/registrations` | prijavljene ekipe | 200, 404 |
 | GET | `/v1/tournaments/{id}/bracket` | tekme bracketa | 200, 404 |
 | POST | `/v1/tournaments` | ustvari turnir (DRAFT) | 201, 400 |
-| POST | `/v1/tournaments/{id}/registrations` | prijava ekipe `{ teamId }` | 201, 404, 409, 422, 503 |
+| POST | `/v1/tournaments/{id}/registrations` | prijava ekipe `{ teamId }` | 201, 401, 404, 409, 422, 503 |
 | POST | `/v1/tournaments/{id}/start` | seeding + bracket → IN_PROGRESS, tekme v Match Service | 200, 404, 409 |
 | PUT | `/v1/tournaments/{id}` | uredi turnir (samo DRAFT) | 200, 400, 404, 409 |
 | PUT | `/v1/tournaments/{id}/status` | `{ status: REGISTRATION \| CANCELLED }` | 200, 400, 404, 409 |

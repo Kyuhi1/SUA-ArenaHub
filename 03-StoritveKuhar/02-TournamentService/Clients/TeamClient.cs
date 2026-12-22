@@ -14,6 +14,7 @@ public class TeamClient(HttpClient http, IHttpContextAccessor context)
 {
     /// <summary>
     /// Vrne podatke ekipe ali null, če ekipa ne obstaja (404 ali 400).
+    /// Če žeton uporabnika manjka ali ni veljaven, vrže <see cref="UnauthorizedAccessException"/>.
     /// Ob izpadu storitve vrže <see cref="ServiceUnavailableException"/>.
     /// </summary>
     public async Task<TeamRoster?> GetRoster(Guid teamId, CancellationToken ct)
@@ -25,6 +26,7 @@ public class TeamClient(HttpClient http, IHttpContextAccessor context)
             if (!string.IsNullOrEmpty(auth)) request.Headers.TryAddWithoutValidation("Authorization", auth);
             using var response = await http.SendAsync(request, ct);
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return null;
+            if (response.StatusCode == HttpStatusCode.Unauthorized) throw new UnauthorizedAccessException();
 
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<TeamRoster>(ct);
