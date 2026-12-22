@@ -30,11 +30,12 @@ def match_completed_payload(match: Match) -> dict:
     }
 
 
-def publish_match_completed(match: Match):
+def publish_match_completed(match: Match, authorization: str | None):
     payload = match_completed_payload(match)
+    headers = {"Authorization": authorization} if authorization else {}
     for url in SUBSCRIBERS:
         try:
-            response = httpx.post(url, json=payload, timeout=TIMEOUT)
+            response = httpx.post(url, json=payload, headers=headers, timeout=TIMEOUT)
             response.raise_for_status()
             logger.info("MatchCompleted %s delivered to %s", match.id, url)
         except httpx.HTTPError as exc:
