@@ -40,7 +40,7 @@ Je lastnik podatkov o turnirjih; druge storitve do njih dostopajo samo prek tega
 | GET | `/v1/tournaments/{id}/bracket` | tekme bracketa | 200, 404 |
 | POST | `/v1/tournaments` | ustvari turnir (DRAFT) | 201, 400 |
 | POST | `/v1/tournaments/{id}/registrations` | prijava ekipe `{ teamId }` | 201, 401, 404, 409, 422, 503 |
-| POST | `/v1/tournaments/{id}/start` | seeding + bracket → IN_PROGRESS, tekme v Match Service | 200, 404, 409 |
+| POST | `/v1/tournaments/{id}/start` | seeding + bracket → IN_PROGRESS, tekme v Match Service; ponovni klic ustvari manjkajoče tekme | 200, 404, 409 |
 | PUT | `/v1/tournaments/{id}` | uredi turnir (samo DRAFT) | 200, 400, 404, 409 |
 | PUT | `/v1/tournaments/{id}/status` | `{ status: REGISTRATION \| CANCELLED }` | 200, 400, 404, 409 |
 | DELETE | `/v1/tournaments/{id}` | izbriši (samo DRAFT/CANCELLED) | 204, 404, 409 |
@@ -54,7 +54,7 @@ Napake so v obliki ProblemDetails (RFC 9457).
 |---|---|---|
 | Team Service `GET /v1/teams/{teamId}` | preverjanje ekipe ob prijavi (posreduje JWT uporabnika iz glave `Authorization`) | 503, prijava začasno ni mogoča |
 | Rating Service `GET /v1/ratings?game=&teamIds=` | ratingi za seeding | naključni seeding |
-| Match Service `POST /v1/matches` | ob startu in ob napredovanju ustvari tekme kroga (ID tekme se shrani kot `matchId`) | turnir vseeno začne, tekme ostanejo brez `matchId`; ustvarijo se ob naslednjem rezultatu |
+| Match Service `POST /v1/matches` | ob startu in ob napredovanju ustvari tekme kroga (ID tekme se shrani kot `matchId`) | turnir vseeno začne, tekme ostanejo brez `matchId`; ustvari jih ponovni `start` ali naslednji rezultat |
 
 Klici imajo časovno omejitev 2 s. Naslovi so v konfiguraciji (`Services__Team`, `Services__Rating`, `Services__Match`).
 
@@ -108,4 +108,4 @@ Najhitreje testiraš v Scalarju. Priporočen vrstni red:
 4. Življenjski cikel na novem turnirju: `POST /v1/tournaments` → `PUT .../status` `REGISTRATION` → `PUT .../status` `CANCELLED` → `DELETE` → `204`. Prepovedani koraki (npr. urejanje po odprtju prijav) vrnejo `409`.
 5. Prijava ekipe na turnir v stanju `REGISTRATION`: ID ekipe CS2 iz `GET http://localhost:8083/v1/teams` → `201`, ponovna prijava → `409`, ekipa druge igre ali neobstoječ UUID → `422`, ID, ki ni UUID → `400`.
 
-**Izpadi:** `docker compose stop team-service` (iz korena) – prijava vrne `503`, ostalo deluje. `docker compose stop rating-service` – start turnirja uspe z naključnim seedingom, v dnevniku je opozorilo. `docker compose stop match-service` – start uspe, tekme pa ostanejo brez `matchId` (opozorilo v dnevniku). Storitev znova zaženeš z `docker compose start <ime>`.
+**Izpadi:** `docker compose stop team-service` (iz korena) – prijava vrne `503`, ostalo deluje. `docker compose stop rating-service` – start turnirja uspe z naključnim seedingom, v dnevniku je opozorilo. `docker compose stop match-service` – start uspe, tekme pa ostanejo brez `matchId` (opozorilo v dnevniku); ko storitev spet deluje, jih ustvari ponovni `start`. Storitev znova zaženeš z `docker compose start <ime>`.

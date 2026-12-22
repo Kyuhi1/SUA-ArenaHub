@@ -26,6 +26,8 @@ export default function TournamentDetailPage() {
 
   const g = gameInfo(t.game)
   const list = regs.data ?? []
+  // tekme, ki jih ob izpadu Match Service ni bilo mogoče ustvariti
+  const missingMatches = bracket.data?.some((m) => m.teamBId && !m.matchId)
   const registered = new Set(list.map((r) => r.teamId))
   const candidates = teams.filter((x) => x.game === t.game && !registered.has(x.id))
   const myIds = new Set(mine.map((m) => m.id))
@@ -40,6 +42,7 @@ export default function TournamentDetailPage() {
       setActionError((e as Error).message)
     }
   }
+  const start = () => run(() => api(`/tournaments/${id}/start`, 'POST'))
   const setStatus = (status: string) => run(() => api(`/tournaments/${id}/status`, 'PUT', { status }))
 
   async function save(e: FormEvent<HTMLFormElement>) {
@@ -69,8 +72,9 @@ export default function TournamentDetailPage() {
         </div>
         <div className="row wrap-row" style={{ position: 'relative', justifyContent: 'flex-end' }}>
           {t.status === 'DRAFT' && <><button className="btn-ghost" onClick={() => setDialog('edit')}>Uredi</button><button className="btn" onClick={() => setStatus('REGISTRATION')}>Odpri prijave</button></>}
-          {t.status === 'REGISTRATION' && <><button className="btn-ghost" onClick={() => setStatus('CANCELLED')}>Prekliči turnir</button><button className="btn" onClick={() => run(() => api(`/tournaments/${id}/start`, 'POST'))}>Začni turnir</button></>}
+          {t.status === 'REGISTRATION' && <><button className="btn-ghost" onClick={() => setStatus('CANCELLED')}>Prekliči turnir</button><button className="btn" onClick={start}>Začni turnir</button></>}
           {(t.status === 'DRAFT' || t.status === 'CANCELLED') && <button className="btn-danger" onClick={() => setDialog('delete')}>Izbriši</button>}
+          {missingMatches && <button className="btn" onClick={start}>Ustvari manjkajoče tekme</button>}
           {t.status === 'IN_PROGRESS' && <span className="badge" style={{ background: '#3A1414', color: 'var(--live)' }}>Turnir poteka</span>}
         </div>
       </section>

@@ -30,7 +30,7 @@ public class BracketController : ApiControllerBase
     /// <summary>
     /// Začne turnir: razvrsti ekipe po ratingu (če Rating Service ni dosegljiv, naključno),
     /// ustvari 1. krog bracketa, turnir prestavi v IN_PROGRESS in tekme z dvema ekipama ustvari v Match Service
-    /// (če Match Service ni dosegljiv, turnir vseeno začne, tekme pa ostanejo brez MatchId).
+    /// (če Match Service ni dosegljiv, turnir vseeno začne, tekme pa ostanejo brez MatchId; ustvari jih ponovni klic).
     /// </summary>
     [HttpPost("start")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -40,6 +40,16 @@ public class BracketController : ApiControllerBase
         var tournament = await db.Tournaments.Include(t => t.Registrations)
             .FirstOrDefaultAsync(t => t.Id == tournamentId);
         if (tournament == null) return TournamentNotFound(tournamentId);
+
+        // Turnir že teče, a tekme zaradi izpada Match Service še niso ustvarjene: poskusi znova.
+        bool missingMatches = await db.BracketMatches
+            .AnyAsync(m => m.TournamentId == tournamentId && m.TeamBId != null && m.MatchId == null);
+        if (missingMatches)
+        {
+            await progress.Advance(tournament);
+            return await GetBracket(tournamentId);
+        }
+
         if (tournament.Status != TournamentStatus.REGISTRATION)
             return StateConflict("Začneš lahko samo turnir v stanju REGISTRATION.");
         if (tournament.Registrations.Count < tournament.MinTeams)
